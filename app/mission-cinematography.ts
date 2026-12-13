@@ -24,12 +24,70 @@ interface EncounterShot {
   drift: number;
 }
 
-const insertion: EncounterShot = {
-  entry: -0.44,
-  exit: -0.86,
-  desktop: 6.85,
-  portrait: 13.15,
-  drift: 0.075,
+// Vary the phase and the apparent rate of approach with the encounter.
+// The two Parker shots share a spacecraft but have different subjects.
+const encounters: Record<string, Partial<Record<BodyId, EncounterShot>>> = {
+  cassini: {
+    saturn: {
+      entry: -0.44,
+      exit: -0.86,
+      desktop: 6.85,
+      portrait: 13.15,
+      drift: 0.075,
+    },
+  },
+  pioneer10: {
+    jupiter: {
+      entry: -0.29,
+      exit: 0.24,
+      desktop: 4.65,
+      portrait: 7.85,
+      drift: 0.095,
+    },
+  },
+  pioneer11: {
+    saturn: {
+      entry: 0.14,
+      exit: 0.58,
+      desktop: 7.65,
+      portrait: 13.8,
+      drift: 0.035,
+    },
+  },
+  neptune: {
+    neptune: {
+      entry: 0.18,
+      exit: -0.39,
+      desktop: 4.85,
+      portrait: 8.3,
+      drift: 0.12,
+    },
+  },
+  horizons: {
+    pluto: {
+      entry: 0.16,
+      exit: -0.44,
+      desktop: 4.72,
+      portrait: 7.9,
+      drift: -0.065,
+    },
+  },
+  parker: {
+    venus: {
+      entry: -0.17,
+      exit: 0.25,
+      desktop: 5.2,
+      portrait: 8.6,
+      drift: 0.075,
+    },
+    sun: {
+      entry: 0.12,
+      exit: -0.2,
+      desktop: 5.15,
+      portrait: 8.55,
+      drift: 0.095,
+    },
+  },
 };
 
 /** A camera interlude holds the exact encounter epoch. It does not invent a
@@ -199,10 +257,16 @@ export function tableauCamera(
   const passage = easeFlight(progress) * 0.82 + progress * 0.18;
   // Cross the terminator into a three-quarter portrait. Ending short of a
   // full-face view keeps the limb dimensional as the next departure begins.
-  const angle = THREE.MathUtils.lerp(1.75, 0.55, passage);
+  const lunar = body === 'moon';
+  // Keep the transfer endpoints and their tangents while dipping toward
+  // the lunar terminator midway through the pass.
+  const sweep = Math.sin(Math.PI * passage) ** 2;
+  const angle =
+    THREE.MathUtils.lerp(1.75, 0.55, passage) + (lunar ? 0.17 * sweep : 0);
+  const elevation = 0.14 - (lunar ? 0.28 : body === 'earth' ? 0.14 : 0) * sweep;
   const direction = light
     .applyAxisAngle(axis, angle)
-    .addScaledVector(axis, 0.14)
+    .addScaledVector(axis, elevation)
     .normalize();
   const distance =
     radius *
@@ -224,7 +288,7 @@ export function discoveryCamera(
   pole = new THREE.Vector3(0, 1, 0),
   mission?: string,
 ) {
-  const shot = mission === 'cassini' ? insertion : undefined;
+  const shot = mission ? encounters[mission]?.[beat.body] : undefined;
   const start = position.clone().sub(center);
   const light =
     beat.body === 'sun' && beat.subject !== 'probe'
