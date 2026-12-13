@@ -1062,7 +1062,11 @@ export default function Home() {
                     <span key={i}>{line}</span>
                   ))}
                 </h1>
-                <p className="narrative-description">{description}</p>
+                <p className="narrative-description">
+                  {body && !atlasNotesVisible
+                    ? description.split(/(?<=[.!?])\s/)[0]
+                    : description}
+                </p>
                 {body?.mapNote && !atlasNotesVisible && (
                   <p className="portrait-coverage">
                     {portrait
@@ -1356,6 +1360,7 @@ export default function Home() {
               >
                 {renderAtlasNotes && (
                   <>
+                    {body.mapNote && <p className="map-note">{body.mapNote}</p>}
                     <p className="atlas-note-description">{description}</p>
                     {portrait && (
                       <ArchiveViewer
@@ -1420,7 +1425,6 @@ export default function Home() {
                         </div>
                       </div>
                     )}
-                    {body.mapNote && <p className="map-note">{body.mapNote}</p>}
                     {source && (
                       <a
                         className="field-source"

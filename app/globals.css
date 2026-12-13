@@ -2250,10 +2250,10 @@ h1 > span {
 }
 .map-note {
   max-width: 295px;
-  color: #809094;
-  font-size: 10px;
+  color: #adc2c5;
+  font-size: 11px;
   line-height: 1.5;
-  margin: 5px 0 0;
+  margin: 5px 0 8px;
 }
 .atlas-note-actions,
 .atlas-field-details {
@@ -4290,6 +4290,14 @@ h1 > span {
   }
 }
 @media (max-width: 360px) {
+  .atlas-note-actions > button,
+  .atlas-note-actions > .atlas-notes-toggle {
+    gap: 5px;
+    padding-inline: 7px;
+  }
+  .atlas-note-actions > button > svg:last-child {
+    display: none;
+  }
   .briefing-toggle {
     gap: 4px;
     padding-inline: 8px;
