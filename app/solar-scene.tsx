@@ -1,7 +1,6 @@
 'use client';
 
 import { createBodyMarkers } from './body-markers';
-import { contextBodies } from './orbital-context';
 import { createSceneRendering, scenePixelRatio } from './scene-rendering';
 import { createCelestialSky } from './celestial-sky';
 import { SkyExposure, type SkyLightBody } from './sky-exposure';
@@ -586,9 +585,9 @@ function SolarScene(props: Props) {
     let pathPresence = 1;
     scene.add(beltRegion.group);
     resources.push(beltRegion);
-    const moonMarkers = createBodyMarkers(renderer.getPixelRatio());
-    scene.add(moonMarkers.points);
-    resources.push(moonMarkers);
+    const bodyMarkers = createBodyMarkers(renderer.getPixelRatio());
+    scene.add(bodyMarkers.points);
+    resources.push(bodyMarkers);
     function buildBodies() {
       const spheres = new SharedBodySpheres();
       const nightMap = textureCache.get('/textures/solar/earth-night-2k.jpg');
@@ -1023,70 +1022,6 @@ function SolarScene(props: Props) {
       sunPosition.copy(bodyPositions.get('sun')!);
       pointLight.position.copy(sunPosition);
     }
-    const markerIds = contextBodies;
-    const markerGeometry = new THREE.BufferGeometry();
-    const markerPositions = new Float32Array(markerIds.length * 3);
-    markerGeometry.setAttribute(
-      'position',
-      new THREE.BufferAttribute(markerPositions, 3),
-    );
-    markerGeometry.setAttribute(
-      'color',
-      new THREE.Float32BufferAttribute(
-        markerIds.flatMap((id) =>
-          new THREE.Color(bodyById[id].color).toArray(),
-        ),
-        3,
-      ),
-    );
-    markerGeometry.setAttribute(
-      'pointScale',
-      new THREE.Float32BufferAttribute(
-        markerIds.map((id) => (id === 'sun' ? 3 : 1)),
-        1,
-      ),
-    );
-    const markerMaterial = new THREE.ShaderMaterial({
-      uniforms: {
-        opacity: { value: 0 },
-        pointSize: { value: 7 * renderer.getPixelRatio() },
-      },
-      vertexShader:
-        'attribute vec3 color;attribute float pointScale;varying vec3 tint;uniform float pointSize;void main(){tint=color;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=pointSize*pointScale;}',
-      fragmentShader: `varying vec3 tint;
-        uniform float opacity;
-        void main() {
-          float radius = length(gl_PointCoord - .5) * 2.;
-          float edge = max(fwidth(radius), .08);
-          float coverage = 1. - smoothstep(.68 - edge, .68 + edge, radius);
-          gl_FragColor = vec4(tint * 1.25, coverage * opacity);
-        }`,
-      transparent: true,
-      depthWrite: false,
-    });
-    const markers = new THREE.Points(markerGeometry, markerMaterial);
-    markers.frustumCulled = false;
-    markers.visible = false;
-    scene.add(markers);
-    resources.push(markerGeometry, markerMaterial);
-
-    function showTransitionContext(
-      frame: ReturnType<ExpeditionFlight['update']>,
-    ) {
-      markers.visible = frame.overview > 0;
-      markerMaterial.uniforms.opacity.value = frame.overview;
-      markerMaterial.uniforms.pointSize.value = 7 * renderer.getPixelRatio();
-      if (!markers.visible) return;
-      markerIds.forEach((id, i) => {
-        const position = frame.bodies.get(id);
-        if (!position) return;
-        markerPositions[i * 3] = position.x - frame.look.x;
-        markerPositions[i * 3 + 1] = position.y - frame.look.y;
-        markerPositions[i * 3 + 2] = position.z - frame.look.z;
-      });
-      markerGeometry.attributes.position.needsUpdate = true;
-    }
-
     function placeMission(
       record: MissionFlight | null,
       opacity: number,
@@ -1293,7 +1228,6 @@ function SolarScene(props: Props) {
       if (disposed || failed || ticket !== loadSerial) return;
       const outgoingView = historicalView;
       expedition = null;
-      markers.visible = false;
       departingMission?.dispose();
       departingMission = null;
       if (outgoingView) departingMission = mission;
@@ -1651,7 +1585,6 @@ function SolarScene(props: Props) {
             : 0,
           frame.look,
         );
-        showTransitionContext(frame);
         telemetry = {
           phase: 'travel',
           progress: incoming?.progress ?? 0,
@@ -1675,7 +1608,6 @@ function SolarScene(props: Props) {
           expedition = null;
           departingMission?.dispose();
           departingMission = null;
-          markers.visible = false;
           if (expeditionToAtlas) {
             restoreAtlas();
             camera.position.copy(frame.position);
@@ -1703,7 +1635,6 @@ function SolarScene(props: Props) {
       } else if (mission && !missionLoading && !telemetry.ephemerisError) {
         camera.fov = mobile ? 49 : 42;
         cameraBank = 0;
-        markers.visible = false;
         if (manualMission) {
           if (p.flightPaused) manualPauseSeen = true;
           else if (manualPauseSeen)
@@ -2028,12 +1959,14 @@ function SolarScene(props: Props) {
           : undefined,
         p.transferReading.current ?? undefined,
       );
-      moonMarkers.update(
+      const atlasBlend = historicalView?.atlasBlend ?? (historical ? 0 : 1);
+      bodyMarkers.update(
         bodyGroups,
         camera,
         height,
-        historical && !expedition && !missionLoading,
+        historical,
         renderer.getPixelRatio(),
+        atlasBlend,
       );
       for (const mesh of spins)
         if (!historical && p.motion && !reduced.matches)
@@ -2072,7 +2005,6 @@ function SolarScene(props: Props) {
           .set(0, 1, 0)
           .applyQuaternion(group.getObjectByName('body-axis')!.quaternion);
       }
-      const atlasBlend = historicalView?.atlasBlend ?? (historical ? 0 : 1);
       const atlasIllustration =
         historicalView?.atlasParticles ?? (historical ? 0 : 1);
       orbitGroup.position.copy(sunPosition);

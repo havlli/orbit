@@ -5127,6 +5127,41 @@ test('natural-body markers clear unavailable worlds and yield to resolved physic
   marker.dispose();
 });
 
+test('distant planets and the Sun retain highlights through travel and yield to their disks', () => {
+  const { createBodyMarkers } = require('../app/body-markers.ts');
+  const { contextBodies } = require('../app/orbital-context.ts');
+  const { bodyById } = require('../app/solar-data.ts');
+  const marker = createBodyMarkers(1);
+  const { presence, position, size } = marker.points.geometry.attributes;
+  const camera = new THREE.PerspectiveCamera(42, 1.8, 0.001, 30000);
+  const groups = new Map(contextBodies.map((id) => [id, new THREE.Group()]));
+  const first = presence.count - contextBodies.length;
+  for (const distance of [1200, 2000, 5000, 800]) {
+    for (const [id, body] of groups) {
+      body.position.set(1, 2, -distance);
+      body.scale.setScalar(
+        bundles[5].radiiKm[id] / KM_PER_UNIT / bodyById[id].radius,
+      );
+    }
+    marker.update(groups, camera, 900, true);
+    for (let i = first; i < presence.count; i++) {
+      assert.equal(presence.getX(i), 1);
+      assert.equal(position.getZ(i), -distance);
+    }
+  }
+  assert.ok(size.getX(first) > size.getX(first + 1));
+  const sun = groups.get('sun');
+  sun.position.z = -10;
+  groups.get('earth').visible = false;
+  marker.update(groups, camera, 900, true);
+  assert.equal(presence.getX(first), 0);
+  assert.equal(presence.getX(first + contextBodies.indexOf('earth')), 0);
+  assert.equal(presence.getX(first + 1), 1);
+  marker.update(groups, camera, 900, true, 1, 1);
+  assert.equal(presence.getX(first + 1), 0);
+  marker.dispose();
+});
+
 test('story captions allow a sustained reading interval and pause without moving the handoff', () => {
   const { storyCue, transferCue } = require('../app/scene-story-motion.ts');
   let readableSeconds = 0;
