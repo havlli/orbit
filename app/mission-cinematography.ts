@@ -44,6 +44,8 @@ export function missionVerticalFraming(
     return mobile
       ? THREE.MathUtils.lerp(0.2, 0.27, amount)
       : THREE.MathUtils.lerp(-0.04, 0.1, amount);
+  if (mobile && frame.discovery?.subject === 'probe')
+    return THREE.MathUtils.lerp(0.2, 0.34, amount);
   return 0.2 + (mobile ? amount * 0.2 : 0);
 }
 

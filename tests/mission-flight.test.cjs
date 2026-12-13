@@ -4802,8 +4802,55 @@ test('atlas body features and selected moon systems keep their actual silhouette
   }
 });
 
+test('Pioneer looks back over the belt during pursuit and keeps it behind the probe during the hold', () => {
+  const radius = (3.2 * 149_597_870.7) / KM_PER_UNIT;
+  for (const [width, height] of [
+    [1920, 889],
+    [390, 844],
+    [320, 568],
+  ]) {
+    const flight = new MissionFlight(milestones[5], bundles[5]);
+    const mobile = width <= 760;
+    for (let second = 0; second <= 38; second++) {
+      const frame = flight.update(second ? 1 : 0, false, false, mobile);
+      const camera = missionProjection(frame, width, height);
+      const craft = new THREE.Vector3().project(camera);
+      assert.ok(Math.abs(craft.x) < 0.88 && Math.abs(craft.y) < 0.8);
+      const sun = flight.bodyPositions.get('sun');
+      let visible = 0;
+      for (let i = 0; i < 128; i++) {
+        const angle = (2 * Math.PI * i) / 128;
+        const onScreen = new THREE.Vector3(
+          Math.cos(angle) * radius,
+          0,
+          Math.sin(angle) * radius,
+        )
+          .add(sun)
+          .project(camera);
+        if (
+          Math.abs(onScreen.x) < 1 &&
+          Math.abs(onScreen.y) < 1 &&
+          onScreen.z <= 1
+        )
+          visible++;
+      }
+      assert.ok(
+        visible > 0,
+        `lost the entire belt at ${second}s on ${width}px`,
+      );
+      if (!frame.discovery)
+        assert.equal(
+          visible,
+          128,
+          `cropped the belt at ${second}s on ${width}px`,
+        );
+    }
+    flight.dispose();
+  }
+});
+
 test('single-encounter pursuit keeps its viewing direction through the gravity-assist bend', () => {
-  for (const index of [2, 6, 7, 8, 9, 10, 11, 14]) {
+  for (const index of [2, 5, 6, 7, 8, 9, 10, 11, 14]) {
     const flight = new MissionFlight(milestones[index], bundles[index]);
     let previous;
     for (let tick = 0; tick <= 200; tick++) {
