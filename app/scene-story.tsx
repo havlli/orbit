@@ -5,6 +5,7 @@ import { storyCue, type StoryBinding } from './scene-story-motion';
 import type { DiscoveryBeat } from './mission-cinematography';
 
 interface Props {
+  archive?: React.ReactNode;
   onBinding: (binding: StoryBinding | null) => void;
   chapter: string;
   mission: string;
@@ -73,7 +74,7 @@ export default function SceneStory({ onBinding, ...props }: Props) {
       aria-hidden={props.hidden}
     >
       <svg className="story-leader" aria-hidden="true">
-        <path ref={path} />
+        <path ref={path} pathLength={1} />
         <circle ref={dot} r="2" />
       </svg>
       <article ref={card} className="story-card">
@@ -101,6 +102,14 @@ export default function SceneStory({ onBinding, ...props }: Props) {
             <p>{props.description}</p>
           </div>
         </div>
+        {props.archive && (
+          <div
+            className="story-archive"
+            inert={presence < 0.5 || cue.detail < 0.5}
+          >
+            {props.archive}
+          </div>
+        )}
         <div className="story-footnote">
           {props.beat && <time>{props.date}</time>}
           {props.coverage && <p>{props.coverage}</p>}

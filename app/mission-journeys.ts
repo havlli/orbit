@@ -121,16 +121,16 @@ export const journeys = {
   cassini: {
     discoveryTitle: 'Saturn’s first orbiter.',
     discoveryText:
-      'Cassini becomes the first spacecraft to enter orbit around Saturn. Its long stay allows repeated close encounters.',
+      'Cassini will circle Saturn 294 times. That gives the team 127 chances to study Titan up close, and a way to send a probe through its haze.',
     eventLabel: 'SATURN ORBIT INSERTION',
     craft: 'probe',
     seconds: 27,
     source: 'https://science.nasa.gov/mission/cassini/quick-facts/',
   },
   huygens: {
-    discoveryTitle: 'Channels beneath the haze.',
+    discoveryTitle: 'Pebbles made of ice.',
     discoveryText:
-      'Huygens reveals drainage channels and rounded water-ice pebbles on Titan. Flowing liquid has shaped the landscape beneath the moon’s opaque atmosphere.',
+      'Huygens descends past branching channels and lands among rounded pebbles of water ice. Liquid has flowed across this cold ground.',
     eventLabel: 'TITAN LANDING',
     craft: 'lander',
     seconds: 24,

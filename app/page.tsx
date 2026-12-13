@@ -6,6 +6,8 @@ import {
   DISCOVERY_DWELL_SECONDS,
 } from './mission-journeys';
 import { missionRecords } from './ephemeris';
+import { archiveFor } from './mission-archive';
+import ArchiveViewer from './archive-viewer';
 import SceneStory from './scene-story';
 import ReadingChapter from './reading-chapter';
 import TransferCaption from './transfer-caption';
@@ -87,6 +89,7 @@ export default function Home() {
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [held, setHeld] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [motion, setMotion] = useState(true);
   const [paths, setPaths] = useState(true);
@@ -333,6 +336,7 @@ export default function Home() {
     };
   }, []);
   useEffect(() => {
+    if (archiveOpen) return;
     let last = performance.now();
     const timer = window.setInterval(() => {
       const now = performance.now(),
@@ -363,7 +367,7 @@ export default function Home() {
       }
     }, 100);
     return () => clearInterval(timer);
-  }, [speed, goStep]);
+  }, [speed, goStep, archiveOpen]);
   useEffect(() => {
     const strip = timeline.current;
     const stop = strip?.querySelector<HTMLElement>(`[data-step="${step}"]`);
@@ -408,6 +412,16 @@ export default function Home() {
   const milestone = mode === 'story' && step >= 0 ? milestones[step] : null;
   const journey = milestone?.journey;
   const record = milestone ? missionRecords[step] : null;
+  const archive = record && !welcomeOpen && archiveFor(record.id);
+  const archiveViewer =
+    archive && journey ? (
+      <ArchiveViewer
+        key={record.id}
+        record={archive}
+        discovery={journey.discoveryText}
+        onOpenChange={setArchiveOpen}
+      />
+    ) : null;
   const hasTrajectory = !!record && record.quality !== 'unavailable';
   const activeMission = !readingMode && telemetry.missionIndex === step;
   const transferring =
@@ -911,10 +925,14 @@ export default function Home() {
         </span>
         {!readingMode && (
           <div>
-            <label>
-              <Switch checked={paths} onCheckedChange={setPaths} size="sm" />{' '}
-              {mode === 'atlas' ? 'Orbit paths' : 'Flight path'}
-            </label>
+            {mode === 'atlas' || hasTrajectory ? (
+              <label>
+                <Switch checked={paths} onCheckedChange={setPaths} size="sm" />{' '}
+                {mode === 'atlas' ? 'Orbit paths' : 'Flight path'}
+              </label>
+            ) : (
+              <span>World view · no recorded path</span>
+            )}
             <DeferredAtlasControls active={mode === 'atlas'}>
               {mode === 'atlas' && (
                 <>
@@ -953,6 +971,7 @@ export default function Home() {
     ),
     [
       paths,
+      hasTrajectory,
       labels,
       motion,
       milestone,
@@ -971,7 +990,7 @@ export default function Home() {
       <SolarScene
         request={request}
         motion={motion}
-        flightPaused={welcomeOpen || held}
+        flightPaused={welcomeOpen || held || archiveOpen}
         speed={speed}
         paths={paths}
         interfaceVisible={!welcomeOpen && !clean}
@@ -1059,6 +1078,7 @@ export default function Home() {
           {journey ? (
             <div className="mission-details" id="mission-briefing">
               <p className="mobile-briefing-description">{description}</p>
+              {briefingOpen && archiveViewer}
               {activeMission && telemetry.rangeKm !== undefined && (
                 <p className="briefing-measurements">
                   {Math.round(telemetry.rangeKm).toLocaleString()} km from{' '}
@@ -1388,6 +1408,7 @@ export default function Home() {
         </section>
         {readingMode && journey && milestone && (
           <ReadingChapter
+            archive={archiveViewer}
             chapter={`${String(step + 1).padStart(2, '0')} / ${milestones.length}`}
             mission={milestone.mission}
             year={milestone.year}
@@ -1401,6 +1422,9 @@ export default function Home() {
         )}
         {!readingMode && journey && milestone && (
           <SceneStory
+            archive={
+              discoveryBeat?.primary && !briefingOpen ? archiveViewer : null
+            }
             onBinding={onStoryBinding}
             chapter={`${String(step + 1).padStart(2, '0')} / ${milestones.length}`}
             mission={milestone.mission}

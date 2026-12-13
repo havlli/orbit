@@ -4,6 +4,7 @@ import { useId } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 
 interface Props {
+  archive?: React.ReactNode;
   chapter: string;
   mission: string;
   year: string;
@@ -44,6 +45,7 @@ export default function ReadingChapter(props: Props) {
           <p>{props.discoveryText}</p>
         </section>
       )}
+      {props.archive}
       {props.coverage && (
         <details className="reading-chapter-coverage">
           <summary>Trajectory & coverage</summary>

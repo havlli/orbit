@@ -15,7 +15,7 @@ const records: Partial<Record<keyof typeof journeys, ArchiveRecord>> = {
     title: 'A model of Sputnik 1',
     date: 'Model photograph · date unknown',
     caption:
-      'Four long antennas trail behind the polished sphere. On 4 October 1957, the real satellite began broadcasting a signal that amateur radio operators could pick up on Earth.',
+      'Four long antennas trail behind the polished sphere. This photograph shows a model on display, with the satellite assembled as it would have appeared in orbit.',
     credit: 'NASA History',
     source:
       'https://www.nasa.gov/history/65-years-ago-sputnik-ushers-in-the-space-age/',
