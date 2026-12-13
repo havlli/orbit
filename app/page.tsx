@@ -1026,6 +1026,9 @@ export default function Home() {
           <span>
             <i /> AN EXPEDITION THROUGH THE SOLAR SYSTEM
           </span>
+          {milestone?.body === 'belt' && activeMission && !transferring && (
+            <small className="belt-key">Illustrated belt</small>
+          )}
           <span>
             {journey
               ? flightDate
