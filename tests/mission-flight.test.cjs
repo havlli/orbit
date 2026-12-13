@@ -1709,14 +1709,25 @@ test('interrupted mode flights retain belt opacity, including pause and reduced 
   }
 });
 
-test('belt extent remains present across atlas, dated layouts and floating origins', () => {
+function beltFixture(kind) {
   const { createBeltRegion } = require('../app/belt-region.ts');
-  const region = createBeltRegion();
+  const { createBeltRockGeometry } = require('../app/belt-rocks.ts');
+  const shared = createBeltRockGeometry();
+  let seed = 73;
+  const region = createBeltRegion(kind, shared, () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  });
+  return { region, shared };
+}
+
+test('belt extent remains present across atlas, dated layouts and floating origins', () => {
+  const { region, shared } = beltFixture('belt');
   const [band, inner, outer] = region.group.children;
   const sun = new THREE.Vector3(8000, -5000, 12000);
   const au = 149_597_870.7 / KM_PER_UNIT;
   for (const blend of [1, 0.8, 0.5, 0.2, 0]) {
-    region.update(sun, blend, 1);
+    region.update(sun, blend, 1, blend === 1 ? 1 : 0, 3);
     assert.equal(
       region.group.visible,
       true,
@@ -1740,7 +1751,7 @@ test('belt extent remains present across atlas, dated layouts and floating origi
     );
     assert.equal(band.material.depthWrite, false);
   }
-  region.update(sun, 0, 0);
+  region.update(sun, 0, 0, 0, 3);
   assert.equal(
     region.group.visible,
     true,
@@ -1750,6 +1761,65 @@ test('belt extent remains present across atlas, dated layouts and floating origi
   assert.equal(inner.visible, false);
   assert.equal(outer.visible, false);
   region.dispose();
+  shared.dispose();
+});
+
+test('both belt guides preserve their depth samples when the atlas meshes leave', () => {
+  const au = 149_597_870.7 / KM_PER_UNIT;
+  for (const [kind, inner, outer] of [
+    ['belt', 2.2, 3.2],
+    ['kuiper', 30, 50],
+  ]) {
+    const { region, shared } = beltFixture(kind);
+    const cloud = region.group.children.find((child) => child.isPoints);
+    const rocks = region.group.children.find((child) => child.isInstancedMesh);
+    const { position, size } = cloud.geometry.attributes;
+    const matrix = new THREE.Matrix4();
+    const center = new THREE.Vector3();
+    assert.equal(position.count, rocks.count);
+    assert.equal(cloud.material.depthTest, true);
+    assert.equal(cloud.frustumCulled, false);
+    const levels = new Set();
+    for (let i = 0; i < rocks.count; i++) {
+      rocks.getMatrixAt(i, matrix);
+      center.setFromMatrixPosition(matrix);
+      assert.deepEqual(center.toArray(), [
+        position.getX(i),
+        position.getY(i),
+        position.getZ(i),
+      ]);
+      levels.add(position.getY(i));
+      assert.ok(size.getX(i) > 0 && size.getX(i) <= 1);
+    }
+    assert.ok(levels.size > 1000);
+    const sun = new THREE.Vector3(10, -70, 800);
+    region.update(sun, 1, 0, 1, 12);
+    const rotation = region.group.rotation.y;
+    assert.equal(rocks.visible, true);
+    for (const blend of [0.8, 0.3, 0, 0]) {
+      region.update(sun, blend, 0, 0, 12);
+      assert.equal(rocks.visible, false);
+      assert.equal(cloud.visible, true);
+      assert.equal(cloud.material.uniforms.atlasBlend.value, blend);
+      assert.equal(region.group.rotation.y, rotation);
+    }
+    assert.equal(cloud.material.uniforms.innerRadius.value, inner * au);
+    assert.equal(cloud.material.uniforms.outerRadius.value, outer * au);
+    let disposed = 0;
+    for (const object of [
+      cloud.geometry,
+      cloud.material,
+      rocks,
+      rocks.material,
+    ])
+      object.addEventListener('dispose', () => disposed++);
+    let releasedShared = false;
+    shared.addEventListener('dispose', () => (releasedShared = true));
+    region.dispose();
+    assert.equal(disposed, 4);
+    assert.equal(releasedShared, false);
+    shared.dispose();
+  }
 });
 
 test('orbit paths finish fading before travel and return softly after arrival at any refresh rate', () => {

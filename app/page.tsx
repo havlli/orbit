@@ -630,8 +630,11 @@ export default function Home() {
                 Spacecraft and worlds share the same historical time and
                 distance scale. Camera views and playback speed are chosen for
                 the presentation. Spacecraft are enlarged so you can see them,
-                and their orientation is illustrative. Flight paths follow the
-                motion relative to the body named onscreen.
+                and their orientation is illustrative. Points mark distant
+                worlds until their disks are large enough to see. The asteroid
+                and Kuiper belts show the extent of each region. Individual
+                fragments are illustrative. Flight paths follow the motion
+                relative to the body named onscreen.
               </p>
               <p>
                 Some routes come from later reconstructions or older navigation
@@ -1231,6 +1234,12 @@ export default function Home() {
               )}
               <details className="trajectory-coverage">
                 <summary>Trajectory & coverage</summary>
+                {milestone?.body === 'belt' && (
+                  <p>
+                    The fragments illustrate the main belt from about 2.2 to 3.2
+                    AU. Ceres and Vesta follow their recorded positions.
+                  </p>
+                )}
                 <p>{record?.note}</p>
                 {hasTrajectory && (
                   <p>
@@ -1569,7 +1578,7 @@ export default function Home() {
         {milestone?.body === 'belt' && activeMission && !transferring && (
           <p className="belt-region-note ui-chrome">
             ASTEROID BELT REGION · APPROX. 2.2–3.2 AU{' '}
-            <span>Guide marks are schematic.</span>
+            <span>Belt fragments are illustrative.</span>
             <span>Ceres & Vesta use dated positions.</span>
           </p>
         )}

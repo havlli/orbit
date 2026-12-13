@@ -19,7 +19,7 @@ has the short version.
 - `app/solar-data.ts`: planetary information, source links, and dated mission milestones.
 - `app/small-bodies.ts`: eighteen additional moons, Ceres and Vesta, sourced axes, and surface coverage notes.
 - `app/spacecraft.ts`: NASA model loading, scene lighting adjustments, schematic fallback geometry, and clone cleanup.
-- `app/belt-region.ts`: persistent Sun-relative belt region in historical and atlas layouts, without synthetic dated asteroid states.
+- `app/belt-region.ts`: Sun-relative guides to the asteroid and Kuiper belts in both layouts.
 - `app/belt-material.ts`: individual nearby-rock clearance without hiding entire atlas fields.
 - `app/path-visibility.ts` and `app/path-presentation.ts`: guide fades around travel and readable caption space.
 - `app/expedition-welcome.tsx`: prepared scene entry into the journey or atlas.
@@ -59,7 +59,7 @@ Switching to or from the illustrated atlas uses the same pullback and approach, 
 ## Behaviour to preserve
 
 - Mission bodies and spacecraft share a sourced historical clock and one uniform distance scale. Camera choreography, time compression and spacecraft enlargement are editorial. Coverage gaps and withheld routes stay visible.
-- The illustrated atlas is undated. Its asteroid and Kuiper fields persist across destinations when in view, and oversized rocks feather out individually. Historical playback uses a belt band and covered body states, never invented dated asteroid particles.
+- The illustrated atlas is undated. Its asteroid and Kuiper fields persist across destinations when in view, and oversized rocks feather out individually. Both views use the same distribution of points to illustrate the depth of each belt. In historical playback these points form a static, Sun-relative guide. The positions of Ceres and Vesta in the Pioneer 10 chapter come from the historical tracks.
 - Faint orbit paths fade out before departure, stay hidden in transit and return gradually after arrival. Interrupted fades stay continuous, and toggling paths works while paused.
 - The welcome prepares the real scene behind the introduction and offers direct journey and atlas choices. It holds the historical opening until entry, and supports reduced motion.
 - Each encounter follows the probe, reveals the discovery with a close-up, returns to pursuit and continues. The encounter epoch is held during discovery.
