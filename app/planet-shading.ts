@@ -9,7 +9,9 @@ export function surfaceProfile(id: BodyId) {
     return { contrast: 1.25, limb: 0.58, wrap: 0.14, lightGain: 0.86 };
   if (id === 'titan')
     return { contrast: 1, limb: 0.32, wrap: 0.27, lightGain: 1.08 };
-  if (['venus', 'uranus', 'neptune'].includes(id))
+  if (id === 'neptune')
+    return { contrast: 1.13, limb: 0.6, wrap: 0.16, lightGain: 1.25 };
+  if (['venus', 'uranus'].includes(id))
     return { contrast: 1.08, limb: 0.42, wrap: 0.14, lightGain: 1.2 };
   if (id === 'mars')
     return { contrast: 1.08, limb: 0.12, wrap: 0.02, lightGain: 1.26 };
@@ -21,22 +23,25 @@ export const bodyVertex = `
   varying vec3 vWorld;
   varying vec3 vNormal;
   varying vec3 vLocal;
+  varying vec3 vObjectLight;
+  uniform vec3 sunPosition;
   void main() {
     vUv = uv;
     vLocal = position;
     vWorld = (modelMatrix * vec4(position, 1.)).xyz;
+    vObjectLight = (vec4(sunPosition - vWorld, 0.) * modelMatrix).xyz;
     // normalMatrix handles ellipsoids and any nonuniform object scaling.
     vNormal = normalize(vec3(vec4(normalMatrix * normal, 0.) * viewMatrix));
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
   }`;
 
 export const bodyFragment = `
-  uniform sampler2D map, detailMap, nightMap, ringMap;
-  uniform float hasNight, hasMap, textureWest, isSun, time, detailMix;
+  uniform sampler2D map, detailMap, nightMap, ringMap, cloudMap;
+  uniform float hasNight, hasMap, textureWest, isSun, detailMix;
   uniform float contrast, limb, wrap, lightGain, hasRings, bodyRadius, haze;
   uniform vec3 tint, center, sunPosition, ringNormal;
   varying vec2 vUv;
-  varying vec3 vWorld, vNormal;
+  varying vec3 vWorld, vNormal, vLocal, vObjectLight;
   void main() {
     vec3 n = normalize(vNormal);
     vec3 light = normalize(sunPosition - vWorld);
@@ -79,13 +84,42 @@ export const bodyFragment = `
       c = mix(c, vec3(1.,.51,.18) * twilight, scatter);
       c += vec3(.32,.23,.17) * pow(edge, 5.) * smoothstep(-.44,.15,d);
     }
-    if (hasNight > .5)
-      c += texture2D(nightMap, vUv).rgb * (1.-smoothstep(-.18,.16,d)) * 1.7;
+    if (hasNight > .5) {
+      // Intersect the light ray with the same cloud shell that we draw.
+      // Inverse spherical UVs keep the displaced shadow tied to its source.
+      vec3 local = normalize(vLocal);
+      float travel = sqrt(d*d + .024144) - d;
+      vec3 hit = normalize(local + normalize(vObjectLight) * travel);
+      vec2 cloudUv = vec2(fract(atan(hit.z,-hit.x)/6.2831853), .5 + asin(clamp(hit.y,-1.,1.))/3.14159265);
+      float cover = texture2D(cloudMap, cloudUv).g;
+      c *= 1. - .32 * cover * smoothstep(.01,.25,d);
+      float limbDepth = pow(1. - clamp(dot(n,view),0.,1.), 3.);
+      c += vec3(.034,.18,.57) * limbDepth * smoothstep(-.15,.42,d);
+      c += texture2D(nightMap, vUv).rgb * (1.-smoothstep(-.28,.08,d)) * 1.55;
+    }
     if (isSun > .5) {
-      float wave = 1.+.035*sin(vUv.y*180.+time*.35);
-      c = tex*vec3(2.6,1.65,.85)*wave;
+      float mu = clamp(dot(n,view),0.,1.);
+      vec3 limbColor = mix(vec3(1.,.61,.34),vec3(1.,1.,1.),sqrt(mu));
+      c = tex * vec3(2.35,1.64,.94) * (.58+.42*mu) * limbColor;
     }
     gl_FragColor = vec4(c,1.);
+  }`;
+
+// An illustrative corona outside the opaque, mapped sphere. Depth testing
+// keeps its light behind foreground bodies and spacecraft.
+export const solarHaloFragment = `
+  varying vec2 vUv;
+  void main() {
+    vec2 p = (vUv-.5) * 7.75862;
+    float r = length(p);
+    float h = max(0.,r-1.);
+    float az = atan(p.y,p.x);
+    float rays = .57 + .21*sin(7.*az + .8*sin(3.*az)) +
+                 .12*sin(19.*az-.4*h) + .09*cos(37.*az+.95*sin(5.*az));
+    float streamers = pow(max(.0,rays), 2.) * exp(-2.95*h);
+    vec3 glow = vec3(1.,.55,.17) * .66 * exp(-14.*h)
+              + vec3(1.,.31,.055) * (.25*streamers + .115*exp(-1.85*h));
+    gl_FragColor = vec4(glow, 1.-smoothstep(2.85,3.8,r));
   }`;
 
 export const atmosphereFragment = `

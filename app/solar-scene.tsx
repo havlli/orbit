@@ -39,6 +39,7 @@ import { createCometMaterial } from './comet-material';
 import {
   bodyVertex,
   bodyFragment,
+  solarHaloFragment,
   atmosphereFragment,
   surfaceProfile,
 } from './planet-shading';
@@ -133,7 +134,6 @@ interface Props {
 }
 
 const glowVertex = `varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
-const glowFragment = `varying vec2 vUv;void main(){float r=length(vUv-.5)*2.;float a=pow(max(0.,1.-r),3.)*.45;gl_FragColor=vec4(1.,.31,.06,a);}`;
 const smooth = (x: number) => x * x * x * (x * (x * 6 - 15) + 10);
 
 function SolarScene(props: Props) {
@@ -205,7 +205,6 @@ function SolarScene(props: Props) {
     const bodyMeshes = new Map<BodyId, THREE.Mesh>();
     const bodyGroups = new Map<BodyId, THREE.Group>();
     const spins: THREE.Object3D[] = [];
-    const materials: THREE.ShaderMaterial[] = [];
     const atmospheres: THREE.Mesh[] = [];
     const sunPosition = new THREE.Vector3();
     const atlasPositions = new Map<Destination, THREE.Vector3>();
@@ -673,7 +672,10 @@ function SolarScene(props: Props) {
             center: { value: group.position },
             sunPosition: { value: sunPosition },
             isSun: { value: b.id === 'sun' ? 1 : 0 },
-            time: { value: 0 },
+            cloudMap: {
+              value:
+                textureCache.get('/textures/solar/earth-clouds-2k.jpg') ?? null,
+            },
           },
         });
         const mesh =
@@ -684,7 +686,6 @@ function SolarScene(props: Props) {
         tilt.add(mesh);
         bodyMeshes.set(b.id, mesh);
         spins.push(mesh);
-        materials.push(material);
         details.register(b.id, material, group, b.radius);
         resources.push(material);
         if (b.orbit && !b.parent && b.id !== 'comet') makeOrbit(b.orbit);
@@ -807,7 +808,7 @@ function SolarScene(props: Props) {
           const gg = new THREE.PlaneGeometry(45, 45);
           const gm = new THREE.ShaderMaterial({
             vertexShader: glowVertex,
-            fragmentShader: glowFragment,
+            fragmentShader: solarHaloFragment,
             transparent: true,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
@@ -816,19 +817,6 @@ function SolarScene(props: Props) {
           halo.name = 'sun-halo';
           group.add(halo);
           resources.push(gg, gm);
-          const cg = new THREE.SphereGeometry(b.radius * 1.045, 80, 64);
-          const cm = new THREE.ShaderMaterial({
-            vertexShader: bodyVertex,
-            fragmentShader:
-              // Fade at both sides of the shell: a bright geometric silhouette
-              // reads as an orange hoop once full-scene bloom is removed.
-              'varying vec3 vWorld;varying vec3 vNormal;void main(){float facing=abs(dot(normalize(vNormal),normalize(cameraPosition-vWorld)));float rim=smoothstep(0.,.3,facing)*(1.-smoothstep(.3,.55,facing));gl_FragColor=vec4(2.,.5,.06,rim*.26);}',
-            transparent: true,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-          });
-          group.add(new THREE.Mesh(cg, cm));
-          resources.push(cg, cm);
         }
         if (b.id === 'comet') {
           const tailGeo = new THREE.BufferGeometry();
@@ -2011,9 +1999,8 @@ function SolarScene(props: Props) {
       for (const mesh of spins)
         if (!historical && p.motion && !reduced.matches)
           mesh.rotation.y += dt * 0.017;
-      for (const mat of materials) mat.uniforms.time.value = elapsed;
       const halo = bodyGroups.get('sun')?.getObjectByName('sun-halo');
-      if (halo) halo.quaternion.copy(camera.quaternion);
+      if (halo) halo.lookAt(camera.position);
       sky.update(
         dt,
         reduced.matches,
