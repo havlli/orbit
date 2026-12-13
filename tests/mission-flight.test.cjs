@@ -2185,7 +2185,7 @@ test('the terminal portrait joins smoothly at the source interval and its statio
   }
 });
 
-test('mobile Uranus discovery keeps its full tilted ring silhouette inside the viewport throughout observation', () => {
+test('Uranus discovery keeps its full tilted ring silhouette inside the viewport throughout observation', () => {
   const index = milestones.findIndex(
       (milestone) => milestone.body === 'uranus',
     ),
@@ -2205,14 +2205,17 @@ test('mobile Uranus discovery keeps its full tilted ring silhouette inside the v
       pole,
     );
   for (const [width, height] of [
+    [1920, 889],
+    [1440, 900],
     [375, 700],
     [390, 844],
     [320, 568],
   ]) {
     const mission = new MissionFlight(milestones[index], data);
+    const mobile = width <= 760;
     let samples = 0;
     for (let tick = 0; tick < 1600; tick++) {
-      const frame = mission.update(1 / 30, false, false, true);
+      const frame = mission.update(1 / 30, false, false, mobile);
       if (frame.discovery?.amount > 0.99) {
         const bounds = missionSilhouette(
           [globe, ring],
@@ -2227,7 +2230,8 @@ test('mobile Uranus discovery keeps its full tilted ring silhouette inside the v
           `rings clip at ${width}×${height}: ${JSON.stringify(bounds)}`,
         );
         assert.ok(
-          bounds.minY >= 72 && bounds.maxY <= height - 312,
+          bounds.minY >= (mobile ? 72 : 85) &&
+            bounds.maxY <= height - (mobile ? 312 : 212),
           `rings leave the scene band: ${JSON.stringify(bounds)}`,
         );
         assert.ok(
@@ -4748,27 +4752,14 @@ test('single-encounter pursuit keeps its viewing direction through the gravity-a
 test('Mercury and Neptune clear the timeline during desktop pursuit', () => {
   for (const index of [7, 10]) {
     const flight = new MissionFlight(milestones[index], bundles[index]);
-    const camera = new THREE.PerspectiveCamera(42, 1920 / 889, 1e-10, 30000);
-    const tangent = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     for (let tick = 0; tick <= 400; tick++) {
       flight.seek(tick / 400);
-      const { position, look, focus } = flight.update(0, true, false, false);
+      const frame = flight.update(0, true, false, false);
+      const camera = missionProjection(frame, 1920, 889);
+      const tangent = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const { focus } = frame;
       const center = flight.bodyPositions.get(focus);
       const radius = bundles[index].radiiKm[focus] / KM_PER_UNIT;
-      const forward = look.clone().sub(position).normalize();
-      const right = new THREE.Vector3()
-        .crossVectors(forward, camera.up)
-        .normalize();
-      const up = new THREE.Vector3().crossVectors(right, forward);
-      const half = position.distanceTo(look) * tangent;
-      camera.position.copy(position);
-      camera.lookAt(
-        look
-          .clone()
-          .addScaledVector(right, -half * camera.aspect * 0.12)
-          .addScaledVector(up, -half * 0.2),
-      );
-      camera.updateMatrixWorld();
       const { y, z } = center.clone().applyMatrix4(camera.matrixWorldInverse);
       // Tangent to the lower edge of the disk in the camera's vertical plane.
       const edge = Math.atan2(y, -z) - Math.asin(radius / Math.hypot(y, z));

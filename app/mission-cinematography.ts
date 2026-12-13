@@ -54,6 +54,15 @@ const encounters: Record<string, Partial<Record<BodyId, EncounterShot>>> = {
       drift: 0.035,
     },
   },
+  uranus: {
+    uranus: {
+      entry: -0.15,
+      exit: 0.15,
+      desktop: 8.15,
+      portrait: 13.02,
+      drift: 0,
+    },
+  },
   neptune: {
     neptune: {
       entry: 0.18,
@@ -341,9 +350,7 @@ export function discoveryCamera(
       (mobile ? shot.portrait : shot.desktop) *
       (1 + shot.drift * (1 - 2 * passage))
     : radius *
-      (beat.body === 'saturn' || (mobile && beat.body === 'uranus')
-        ? 8.4
-        : 4.8) *
+      (beat.body === 'saturn' || beat.body === 'uranus' ? 8.4 : 4.8) *
       (mobile ? 1.55 : 1);
   const distance = Math.exp(
     THREE.MathUtils.lerp(
