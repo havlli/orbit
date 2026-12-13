@@ -806,7 +806,7 @@ function SolarScene(props: Props) {
           resources.push(rg, rm);
         }
         if (b.id === 'sun') {
-          const gg = new THREE.PlaneGeometry(45, 45);
+          const gg = new THREE.PlaneGeometry(b.radius * 8, b.radius * 8);
           const gm = new THREE.ShaderMaterial({
             vertexShader: glowVertex,
             fragmentShader: solarHaloFragment,

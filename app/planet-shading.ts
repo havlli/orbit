@@ -110,7 +110,7 @@ export const bodyFragment = `
 export const solarHaloFragment = `
   varying vec2 vUv;
   void main() {
-    vec2 p = (vUv-.5) * 7.75862;
+    vec2 p = (vUv-.5) * 8.;
     float r = length(p);
     float h = max(0.,r-1.);
     float az = atan(p.y,p.x);
