@@ -20,7 +20,7 @@ export const journeys = {
   sputnik: {
     discoveryTitle: 'A signal from orbit.',
     discoveryText:
-      'Sputnik becomes the first artificial satellite. Radio operators around the world can hear its transmissions: a human-made object is circling Earth.',
+      'A radio operator listening from home can hear a new sound overhead. The first artificial satellite is circling Earth.',
     eventLabel: 'FIRST SATELLITE',
     craft: 'satellite',
     seconds: 19,
@@ -30,7 +30,7 @@ export const journeys = {
   luna: {
     discoveryTitle: 'The other face of the Moon.',
     discoveryText:
-      'Luna 3 photographs the lunar far side. The rough, cratered terrain has far fewer dark volcanic plains than the side visible from Earth.',
+      'The first photographs come back streaked with noise. Even so, they show far fewer dark volcanic plains than we see from Earth.',
     eventLabel: 'FIRST FAR-SIDE PHOTOGRAPHS',
     craft: 'probe',
     seconds: 22,
@@ -40,16 +40,16 @@ export const journeys = {
   mariner2: {
     discoveryTitle: 'Heat behind the clouds.',
     discoveryText:
-      'Mariner 2’s measurements reveal an intensely hot world beneath Venus’s clouds. The first successful planetary science mission carries radiometers, but no camera.',
+      'Microwaves escape through the clouds. Mariner 2 reads a brightness temperature of 216 °C even on the night side of Venus.',
     eventLabel: 'FIRST PLANETARY SCIENCE FLYBY',
     craft: 'probe',
     seconds: 25,
     source: 'https://science.nasa.gov/mission/mariner-2/',
   },
   mariner4: {
-    discoveryTitle: 'Craters replace speculation.',
+    discoveryTitle: 'A strip of craters.',
     discoveryText:
-      'The first close photographs of Mars reveal a heavily cratered landscape. This small sampled region overturns popular visions of a lush, inhabited planet.',
+      'Mariner 4 sends back 21 complete frames and part of a 22nd. They cover one narrow strip of Mars, pitted with impact craters.',
     eventLabel: 'FIRST CLOSE IMAGES OF MARS',
     craft: 'probe',
     seconds: 25,
@@ -58,7 +58,7 @@ export const journeys = {
   apollo: {
     discoveryTitle: 'The Eagle has landed.',
     discoveryText:
-      'Armstrong and Aldrin land in the Sea of Tranquility. Their surface exploration and collected samples make the Moon a world we can study firsthand.',
+      'Armstrong and Aldrin step onto the Sea of Tranquility. They will bring rocks and soil back to laboratories on Earth.',
     eventLabel: 'FIRST CREWED LUNAR LANDING',
     craft: 'capsule',
     seconds: 25,
@@ -67,16 +67,16 @@ export const journeys = {
   belt: {
     discoveryTitle: 'A passage to the giants.',
     discoveryText:
-      'Pioneer 10 emerges from the asteroid belt in February 1973. The first crossing succeeds, opening the way for its encounter with Jupiter later that year.',
+      'Pioneer 10 crosses 435 million kilometers of the belt and encounters fewer impacts than expected. Ahead lies Jupiter.',
     eventLabel: 'FIRST ASTEROID-BELT CROSSING',
     craft: 'probe',
     seconds: 25,
     source: 'https://science.nasa.gov/mission/pioneer-10/',
   },
   pioneer10: {
-    discoveryTitle: 'Jupiter, at close range.',
+    discoveryTitle: 'A signal scrambled.',
     discoveryText:
-      'Pioneer 10 returns the first close observations of Jupiter, measuring its magnetic and radiation environment and imaging its cloud-covered disk.',
+      'Jupiter’s radiation triggers false commands aboard Pioneer 10. Its instruments also detect plasma trapped in the giant’s magnetic field.',
     eventLabel: 'FIRST JUPITER ENCOUNTER',
     craft: 'probe',
     seconds: 26,
@@ -85,7 +85,7 @@ export const journeys = {
   mariner10: {
     discoveryTitle: 'A magnetic field at Mercury.',
     discoveryText:
-      'Mariner 10 reveals Mercury’s cratered surface and detects a magnetic field.',
+      'The pictures show a world scarred by impacts. The magnetometers pick up something the cameras cannot see. Mercury has a weak magnetic field.',
     eventLabel: 'FIRST MERCURY ENCOUNTER',
     craft: 'probe',
     seconds: 24,
@@ -94,7 +94,7 @@ export const journeys = {
   pioneer11: {
     discoveryTitle: 'Another ring comes to light.',
     discoveryText:
-      'The first Saturn flyby reveals the narrow F ring beyond the A ring. Pioneer 11 also confirms Saturn’s magnetic field.',
+      'Beyond the outer edge of the broad A ring, Pioneer 11 detects a narrow strand. The F ring is too fine to resolve in this view.',
     eventLabel: 'FIRST SATURN ENCOUNTER',
     craft: 'probe',
     seconds: 27,
@@ -103,7 +103,7 @@ export const journeys = {
   uranus: {
     discoveryTitle: 'Ten new moons. Two new rings.',
     discoveryText:
-      'Voyager 2’s Uranus encounter reveals ten previously unknown moons and two additional rings.',
+      'Follow the tilt of the rings. The small moons orbit in much the same plane. Voyager 2 finds ten more moons and two more rings here.',
     eventLabel: 'URANUS FLYBY',
     craft: 'probe',
     seconds: 27,
@@ -112,7 +112,7 @@ export const journeys = {
   neptune: {
     discoveryTitle: 'A storm in the deep blue.',
     discoveryText:
-      'Voyager 2 discovers Neptune’s Great Dark Spot and new moons and rings. Its final giant-planet encounter reveals a dynamic atmosphere far from the Sun.',
+      'White clouds curl around the Great Dark Spot. Even here, so far from sunlight, Voyager 2 finds winds reaching 1,100 kilometers an hour.',
     eventLabel: 'NEPTUNE FLYBY',
     craft: 'probe',
     seconds: 27,
@@ -140,7 +140,7 @@ export const journeys = {
   philae: {
     discoveryTitle: 'Three touchdowns on a comet.',
     discoveryText:
-      'Philae reaches the surface, rebounds twice, and comes to rest. The first comet landing returns measurements directly from an ancient remnant of planet formation.',
+      'The landing gear registers contact. Then Philae lifts off again. Two rebounds carry it away from the first site before it finally settles.',
     eventLabel: 'FIRST COMET LANDING',
     craft: 'lander',
     seconds: 23,
@@ -152,7 +152,7 @@ export const journeys = {
   horizons: {
     discoveryTitle: 'Mountains and plains of ice.',
     discoveryText:
-      'New Horizons reveals mountains of water ice and plains of nitrogen ice. Some hills may float like icebergs in the frozen nitrogen.',
+      'The bright heart resolves into a plain of frozen nitrogen bordered by mountains of water ice. Some hills may float like icebergs.',
     eventLabel: 'FIRST PLUTO FLYBY',
     craft: 'probe',
     seconds: 29,
@@ -163,18 +163,18 @@ export const journeys = {
   parker: {
     discoveryTitle: 'Inside the Sun’s atmosphere.',
     discoveryText:
-      'Parker crosses into a region where the Sun’s magnetic field controls the particles around it. These measurements mark the first passage through the solar corona.',
+      'In 1957 we listened to a signal from Earth orbit. Now Parker sends back measurements from inside the Sun’s atmosphere, where its magnetic field still governs the flow of particles.',
     eventLabel: 'FIRST CORONA CROSSING',
     craft: 'solar-probe',
     seconds: 27,
     source:
-      'https://blogs.nasa.gov/drthomasz/2021/12/14/hot-news-from-parker-solar-probe/',
+      'https://www.nasa.gov/solar-system/nasa-enters-the-solar-atmosphere-for-the-first-time-bringing-new-discoveries/',
     routeSource:
-      'https://science.nasa.gov/blogs/parker-solar-probe/2021/04/28/nasas-parker-solar-probe-keeps-its-cool-as-it-speeds-closer-to-the-sun/',
+      'https://science.nasa.gov/blogs/parker-solar-probe/2021/02/19/parker-solar-probe-primed-for-fourth-venus-flyby/',
   },
 } satisfies Record<string, MissionJourney>;
 
-// The discovery has already received its own nine-second camera interlude.
+// The final discovery has already received its own camera interlude.
 export const DISCOVERY_DWELL_SECONDS = 2.5;
 // An inter-chapter handoff only needs a dispatch beat. The final chapter keeps
 // its longer closing hold, and discovery reading time lives inside each shot.

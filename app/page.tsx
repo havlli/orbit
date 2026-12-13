@@ -1439,7 +1439,9 @@ export default function Home() {
             }
             description={
               discoveryBeat && !discoveryBeat.primary
-                ? `${milestone.mission} passes ${bodyById[discoveryBeat.body].name}. This recorded encounter is one stage of its onward journey.`
+                ? record?.id === 'parker' && discoveryBeat.body === 'venus'
+                  ? 'Venus takes some of Parker’s orbital energy. With less energy, the probe can fall closer to the Sun on its next pass.'
+                  : discoveryBeat.label
                 : description
             }
             subject={
