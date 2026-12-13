@@ -588,6 +588,9 @@ function SolarScene(props: Props) {
     resources.push(moonMarkers);
     function buildBodies() {
       const spheres = new SharedBodySpheres();
+      const nightMap = textureCache.get('/textures/solar/earth-night-2k.jpg');
+      const cloudMap = textureCache.get('/textures/solar/earth-clouds-2k.jpg');
+      const ringMap = textureCache.get('/textures/rings.png');
       resources.push(spheres);
       for (const b of bodies) {
         const local = new THREE.Vector3(
@@ -663,20 +666,20 @@ function SolarScene(props: Props) {
             lightGain: { value: profile.lightGain },
             limb: { value: profile.limb },
             wrap: { value: profile.wrap },
-            hasRings: { value: b.id === 'saturn' ? 1 : 0 },
+            hasRings: { value: b.id === 'saturn' && ringMap ? 1 : 0 },
             haze: { value: b.id === 'titan' ? 1 : 0 },
-            ringMap: { value: textureCache.get('/textures/rings.png') },
+            ringMap: { value: ringMap ?? null },
             ringNormal: {
               value: new THREE.Vector3(0, 1, 0).applyQuaternion(
                 tilt.quaternion,
               ),
             },
             bodyRadius: { value: b.radius },
-            nightMap: {
-              value:
-                textureCache.get('/textures/solar/earth-night-2k.jpg') ?? null,
-            },
-            hasNight: { value: b.id === 'earth' ? 1 : 0 },
+            isEarth: { value: b.id === 'earth' ? 1 : 0 },
+            nightMap: { value: nightMap ?? null },
+            hasNight: { value: nightMap ? 1 : 0 },
+            cloudMap: { value: cloudMap ?? null },
+            hasClouds: { value: cloudMap ? 1 : 0 },
             hasMap: { value: map ? 1 : 0 },
             textureWest: { value: b.textureWest ? 1 : 0 },
             tint: {
@@ -685,10 +688,6 @@ function SolarScene(props: Props) {
             center: { value: group.position },
             sunPosition: { value: sunPosition },
             isSun: { value: b.id === 'sun' ? 1 : 0 },
-            cloudMap: {
-              value:
-                textureCache.get('/textures/solar/earth-clouds-2k.jpg') ?? null,
-            },
           },
         });
         const mesh =
@@ -750,31 +749,26 @@ function SolarScene(props: Props) {
           atmospheres.push(at);
           resources.push(am);
         }
-        if (b.id === 'earth') {
-          const cloudMap = textureCache.get(
-            '/textures/solar/earth-clouds-2k.jpg',
+        if (b.id === 'earth' && cloudMap) {
+          const cm = new THREE.MeshPhongMaterial({
+            color: 0xffffff,
+            alphaMap: cloudMap,
+            transparent: true,
+            opacity: 0.42,
+            depthWrite: false,
+          });
+          details.register(
+            'earth-clouds',
+            cloudDetailSurface(cm),
+            group,
+            b.radius * 1.012,
           );
-          if (cloudMap) {
-            const cm = new THREE.MeshPhongMaterial({
-              color: 0xffffff,
-              alphaMap: cloudMap,
-              transparent: true,
-              opacity: 0.42,
-              depthWrite: false,
-            });
-            details.register(
-              'earth-clouds',
-              cloudDetailSurface(cm),
-              group,
-              b.radius * 1.012,
-            );
-            const cloud = spheres.create(b, cm, 'clouds');
-            tilt.add(cloud);
-            spins.push(cloud);
-            resources.push(cm);
-          }
+          const cloud = spheres.create(b, cm, 'clouds');
+          tilt.add(cloud);
+          spins.push(cloud);
+          resources.push(cm);
         }
-        if (b.id === 'saturn' || b.id === 'uranus') {
+        if ((b.id === 'saturn' && ringMap) || b.id === 'uranus') {
           const inner = b.radius * (b.id === 'saturn' ? 1.14 : 1.65),
             outer = b.radius * (b.id === 'saturn' ? 2.31 : 2.05);
           const rg = new THREE.RingGeometry(inner, outer, 512, 1);
@@ -790,7 +784,7 @@ function SolarScene(props: Props) {
             vertexShader: bodyVertex,
             fragmentShader: ringFragment,
             uniforms: {
-              map: { value: textureCache.get('/textures/rings.png') },
+              map: { value: ringMap ?? null },
               mapped: { value: b.id === 'saturn' ? 1 : 0 },
               sunPosition: { value: sunPosition },
               sun: {

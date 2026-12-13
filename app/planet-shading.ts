@@ -37,7 +37,7 @@ export const bodyVertex = `
 
 export const bodyFragment = `
   uniform sampler2D map, detailMap, nightMap, ringMap, cloudMap;
-  uniform float hasNight, hasMap, textureWest, isSun, detailMix;
+  uniform float isEarth, hasNight, hasClouds, hasMap, textureWest, isSun, detailMix;
   uniform float contrast, limb, wrap, lightGain, hasRings, bodyRadius, haze;
   uniform vec3 tint, center, sunPosition, ringNormal;
   varying vec2 vUv;
@@ -84,7 +84,7 @@ export const bodyFragment = `
       c = mix(c, vec3(1.,.51,.18) * twilight, scatter);
       c += vec3(.32,.23,.17) * pow(edge, 5.) * smoothstep(-.44,.15,d);
     }
-    if (hasNight > .5) {
+    if (isEarth > .5 && hasClouds > .5) {
       // Intersect the light ray with the same cloud shell that we draw.
       // Inverse spherical UVs keep the displaced shadow tied to its source.
       vec3 local = normalize(vLocal);
@@ -93,9 +93,12 @@ export const bodyFragment = `
       vec2 cloudUv = vec2(fract(atan(hit.z,-hit.x)/6.2831853), .5 + asin(clamp(hit.y,-1.,1.))/3.14159265);
       float cover = texture2D(cloudMap, cloudUv).g;
       c *= 1. - .32 * cover * smoothstep(.01,.25,d);
+    }
+    if (isEarth > .5) {
       float limbDepth = pow(1. - clamp(dot(n,view),0.,1.), 3.);
       c += vec3(.034,.18,.57) * limbDepth * smoothstep(-.15,.42,d);
-      c += texture2D(nightMap, vUv).rgb * (1.-smoothstep(-.28,.08,d)) * 1.55;
+      if (hasNight > .5)
+        c += texture2D(nightMap, vUv).rgb * (1.-smoothstep(-.28,.08,d)) * 1.55;
     }
     if (isSun > .5) {
       float mu = clamp(dot(n,view),0.,1.);
