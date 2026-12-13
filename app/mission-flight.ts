@@ -41,6 +41,17 @@ export interface MissionFrame {
   chapterComplete: boolean;
   closingProgress: number;
 }
+
+// Keep the low limb above the timeline during the closest flybys.
+function pursuitFraming(body: BodyId, mobile: boolean) {
+  if (body === 'saturn') return 9.5;
+  if (mobile) return 4.8;
+  if (body === 'mercury') return 8.6;
+  if (body === 'neptune') return 7.1;
+  if (body === 'venus') return 8.6;
+  return 4.8;
+}
+
 const vector = (state: number[], offset = 1) =>
   new THREE.Vector3(
     state[offset],
@@ -291,11 +302,17 @@ export class MissionFlight {
     const sun = this.bodyPositions.get('sun')!;
     const cameraCenter = center.clone();
     let cameraRadius = radius;
+    let framing = pursuitFraming(focus, mobile);
     const cameraSide = this.directionFor(focus);
     if (this.data.events.length > 1) {
       const first = this.data.events[0].body;
       const last = this.data.events.at(-1)!.body;
       const blend = THREE.MathUtils.smoothstep(progress, 0.4, 0.6);
+      framing = THREE.MathUtils.lerp(
+        pursuitFraming(first, mobile),
+        pursuitFraming(last, mobile),
+        blend,
+      );
       cameraCenter.lerpVectors(
         this.bodyPositions.get(first)!,
         this.bodyPositions.get(last)!,
@@ -325,16 +342,6 @@ export class MissionFlight {
     const look = craftState
       ? cameraCenter.clone().multiplyScalar(0.46)
       : cameraCenter.clone();
-    // At closest approach the apparent limb can swing down behind the
-    // timeline. Widen these two pursuits before the discovery dolly begins.
-    const framing =
-      focus === 'saturn'
-        ? 9.5
-        : !mobile && focus === 'mercury'
-          ? 8.6
-          : !mobile && focus === 'neptune'
-            ? 7.1
-            : 4.8;
     const globe = cameraRadius * framing;
     const separation = cameraCenter.length() * 2.7;
     // A soft maximum joins the two distance laws with matching velocities.

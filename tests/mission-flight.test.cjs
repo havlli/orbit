@@ -4749,10 +4749,12 @@ test('single-encounter pursuit keeps its viewing direction through the gravity-a
   }
 });
 
-test('Mercury and Neptune clear the timeline during desktop pursuit', () => {
-  for (const index of [7, 10]) {
+test('Mercury, Neptune and the Venus assist clear the timeline during desktop pursuit', () => {
+  for (const index of [7, 10, 15]) {
     const flight = new MissionFlight(milestones[index], bundles[index]);
-    for (let tick = 0; tick <= 400; tick++) {
+    // At 40% Parker's camera leaves Venus and starts acquiring the Sun.
+    const end = bundles[index].id === 'parker' ? 160 : 400;
+    for (let tick = 0; tick <= end; tick++) {
       flight.seek(tick / 400);
       const frame = flight.update(0, true, false, false);
       const camera = missionProjection(frame, 1920, 889);
