@@ -7,7 +7,8 @@ import { createCelestialSky } from './celestial-sky';
 import { SkyExposure, type SkyLightBody } from './sky-exposure';
 import { SpacecraftLighting } from './spacecraft-lighting';
 import { createSpacecraftPreparation } from './spacecraft-preparation';
-import { loadSceneTexture } from './scene-texture';
+import { loadSceneTexture, uploadSceneTexture } from './scene-texture';
+import { WorldTextures } from './world-textures';
 import { type ReadingArea } from './path-presentation';
 import { PathVisibility } from './path-visibility';
 import { PointerGesture } from './pointer-gesture';
@@ -384,26 +385,30 @@ function SolarScene(props: Props) {
     };
     canvas.addEventListener('webglcontextlost', contextLost);
     let loaded = 0;
-    const tex = async (url: string, srgb = true) => {
+    const tex = async (url: string, staged = false) => {
       const t = await loadSceneTexture(url);
-      if (disposed) {
+      if (disposed || failed) {
         t.dispose();
         throw new Error('Disposed');
       }
-      textures.push(t);
-      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      if (!url.includes('clouds')) t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-      renderer.initTexture(t);
-      setLoadProgress(Math.round((++loaded / textureUrls.length) * 100));
+      try {
+        if (staged) {
+          const current = () => !disposed && !failed;
+          if (!(await uploadSceneTexture(renderer, t, current)) || !current())
+            throw new Error('Disposed');
+        } else renderer.initTexture(t);
+      } catch (error) {
+        t.dispose();
+        throw error;
+      }
+      textures.push(t);
       return t;
     };
     const textureCache = new Map<string, THREE.Texture>();
     const textureUrls = [
-      ...new Set(
-        bodies
-          .filter((b) => b.texture)
-          .map((b) => '/textures/solar/' + b.texture),
-      ),
+      '/textures/solar/' + bodyById.earth.texture,
       '/textures/solar/earth-night-2k.jpg',
       '/textures/solar/earth-clouds-2k.jpg',
       '/textures/rings.png',
@@ -411,14 +416,26 @@ function SolarScene(props: Props) {
     const load = Promise.all(
       textureUrls.map(async (url) => {
         try {
-          const texture = await tex(url, !url.includes('clouds'));
+          const texture = await tex(url);
           textureCache.set(url, texture);
+          setLoadProgress(Math.round((++loaded / textureUrls.length) * 90));
         } catch (e) {
           if (disposed) throw e;
           console.warn('A planetary texture could not be loaded.', url);
         }
       }),
     );
+    const worldTextures = new WorldTextures(bodies, async (id, url) => {
+      const texture = await tex(url, true);
+      if (disposed || failed) return;
+      const surface = bodyMeshes.get(id)?.material as THREE.ShaderMaterial;
+      const { map, detailMap, hasMap } = surface.uniforms;
+      // A high-resolution layer may already have arrived during a rapid jump.
+      if (detailMap.value === map.value) detailMap.value = texture;
+      map.value = texture;
+      hasMap.value = 1;
+    });
+    resources.push(worldTextures);
 
     const seeded = (() => {
       let s = 73;
@@ -1195,6 +1212,10 @@ function SolarScene(props: Props) {
                 ? loadTimelapse()
                 : Promise.resolve(null),
               loadSpacecraftModel(milestone.mission),
+              worldTextures.prepare(
+                milestone.body,
+                milestone.body === 'sun' ? 'venus' : selected?.parent,
+              ),
             ]);
             if (disposed || ticket !== loadSerial) {
               disposeSpacecraft(spacecraft);
@@ -1278,6 +1299,9 @@ function SolarScene(props: Props) {
           return;
         }
       }
+      missionLoading = true;
+      await worldTextures.prepare(req.destination, selected?.parent);
+      if (disposed || failed || ticket !== loadSerial) return;
       const outgoingView = historicalView;
       expedition = null;
       markers.visible = false;
@@ -2113,6 +2137,10 @@ function SolarScene(props: Props) {
         if (disposed || failed) return;
         buildBodies();
         await composer.compile(scene);
+        if (disposed || failed) return;
+        if (live.current.request.destination === 'overview')
+          await worldTextures.prepare('overview');
+        else void worldTextures.prepare('moon', 'sun');
         if (disposed || failed) return;
         setStatus('ready');
         setLoadProgress(100);

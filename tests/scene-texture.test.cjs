@@ -20,6 +20,60 @@ const {
 } = require('../app/scene-texture.ts');
 const { createImageBitmapDecoder } = require('../app/image-bitmap-decoder.ts');
 const settle = () => new Promise(setImmediate);
+const { WorldTextures } = require('../app/world-textures.ts');
+
+test('opening maps stay separate while the newest destination takes the next available slot', async () => {
+  const starts = [],
+    pending = new Map();
+  const worlds = ['earth', 'sun', 'moon', 'mars', 'pluto', 'charon'].map(
+    (id) => ({ id, texture: id }),
+  );
+  const loader = new WorldTextures(
+    worlds,
+    (id) =>
+      new Promise((resolve) => {
+        starts.push(id);
+        pending.set(id, resolve);
+      }),
+  );
+  assert.deepEqual(starts, []);
+  const opening = loader.prepare('moon', 'sun');
+  assert.deepEqual(starts, ['moon', 'sun']);
+  const previous = loader.prepare('mars');
+  const latest = loader.prepare('charon', 'pluto');
+  const duplicate = loader.prepare('charon', 'pluto');
+  pending.get('moon')();
+  await settle();
+  assert.deepEqual(starts, ['moon', 'sun', 'charon']);
+  pending.get('sun')();
+  await opening;
+  assert.equal(starts.at(-1), 'pluto');
+  pending.get('charon')();
+  pending.get('pluto')();
+  await Promise.all([latest, duplicate]);
+  assert.deepEqual(starts, ['moon', 'sun', 'charon', 'pluto', 'mars']);
+  pending.get('mars')();
+  await previous;
+  await loader.prepare('mars');
+  assert.equal(starts.length, 5);
+  loader.dispose();
+});
+
+test('disposal releases queued requests and keeps late completions from starting more work', async () => {
+  const pending = [];
+  const loader = new WorldTextures(
+    ['sun', 'moon', 'mars', 'pluto'].map((id) => ({ id, texture: id })),
+    () => new Promise((resolve) => pending.push(resolve)),
+  );
+  const opening = loader.prepare('overview');
+  const queued = loader.prepare('pluto');
+  loader.dispose();
+  await Promise.all([opening, queued]);
+  pending.forEach((resolve) => resolve());
+  await settle();
+  await loader.prepare('mars');
+  assert.equal(pending.length, 2);
+});
 
 function uploads(t, width = 2053, height = 1001) {
   const previous = {
