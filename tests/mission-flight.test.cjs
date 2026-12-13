@@ -1230,6 +1230,7 @@ test('cancelling a pending journey preserves the displayed atlas camera', () => 
 });
 
 test('transfer controls discard queued zoom while retaining the next live touch movement', () => {
+  const { AtlasCoast } = require('../app/atlas-coast.ts');
   const { PointerGesture } = require('../app/pointer-gesture.ts');
   const from = expeditionView(11, 1),
     to = { ...from, atlasBlend: 1 };
@@ -1237,6 +1238,7 @@ test('transfer controls discard queued zoom while retaining the next live touch 
     const result = exerciseSceneFunctions(
       `
       const { PointerGesture } = state;
+      const coast = new state.AtlasCoast();
       let expedition = state.blocked === 'expedition' ? new state.ExpeditionFlight(state.from, state.to, null, true) : null;
       let missionLoading = state.blocked === 'loading';
       const mission = null, flight = null;
@@ -1261,7 +1263,7 @@ test('transfer controls discard queued zoom while retaining the next live touch 
       zoomBy(1);
       return { held, arrived, zoom: userZoom, interactions };
     `,
-      { blocked, PointerGesture, ExpeditionFlight, from, to },
+      { blocked, PointerGesture, AtlasCoast, ExpeditionFlight, from, to },
     );
     assert.deepEqual(result.held, {
       yaw: 0.2,
@@ -1273,6 +1275,34 @@ test('transfer controls discard queued zoom while retaining the next live touch 
     assert.equal(result.zoom, Math.exp(-0.18));
     assert.equal(result.interactions, 1);
   }
+});
+
+test('atlas releases cover the same short arc at uneven frame rates and cancel on renewed input', () => {
+  const { AtlasCoast } = require('../app/atlas-coast.ts');
+  const coast = new AtlasCoast();
+  const arc = (dt) => {
+    coast.reset(20);
+    for (let i = 1; i <= 5; i++) coast.track(21, -7, 20 + i * 16);
+    coast.release(104);
+    let total = 0;
+    for (let i = 0; i < 100; i++)
+      total += coast.advance(dt[i % dt.length])?.yaw ?? 0;
+    assert.ok(total < -0.07 && total > -0.125);
+    assert.equal(coast.advance(0.1), undefined);
+    return total;
+  };
+  const reference = arc([1 / 30]);
+  for (const timing of [[1 / 60], [1 / 120], [0.01, 0.04, 0.008, 0.017]])
+    assert.ok(Math.abs(arc(timing) - reference) < 1e-10);
+  coast.reset(0);
+  coast.track(35, 0, 20);
+  coast.release(120);
+  assert.equal(coast.advance(0.05), undefined);
+  coast.track(30, 0, 140);
+  coast.release(155);
+  assert.ok(coast.advance(0.01));
+  coast.reset(160);
+  assert.equal(coast.advance(0.01), undefined);
 });
 
 test('resizing a mode return refits overview and field compositions without changing the current frame or epoch', () => {

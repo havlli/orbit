@@ -12,6 +12,7 @@ import { WorldTextures } from './world-textures';
 import { type ReadingArea } from './path-presentation';
 import { PathVisibility } from './path-visibility';
 import { PointerGesture } from './pointer-gesture';
+import { AtlasCoast } from './atlas-coast';
 import type { ScenePreparation } from './expedition-welcome';
 import {
   WelcomeCamera,
@@ -259,6 +260,7 @@ function SolarScene(props: Props) {
       userZoom = 1,
       orbitDrift = 0;
     const automaticOrbit = new AtlasAutoOrbit();
+    const coast = new AtlasCoast();
     let automaticView: AtlasOrbitViewport | undefined;
     let lastSerial = -1;
     let flight: {
@@ -1158,6 +1160,7 @@ function SolarScene(props: Props) {
     async function beginFlight(req: FlightRequest, instant = false) {
       if (!positions.size) return;
       automaticOrbit.reset();
+      coast.reset();
       const selected =
         req.destination === 'overview' ? undefined : bodyById[req.destination];
       automaticView =
@@ -1426,6 +1429,7 @@ function SolarScene(props: Props) {
       }
     }
     const down = (e: PointerEvent) => {
+      coast.reset(e.timeStamp);
       gesture.start(e.pointerId, e.clientX, e.clientY);
       dragging = true;
       canvas.setPointerCapture(e.pointerId);
@@ -1436,8 +1440,16 @@ function SolarScene(props: Props) {
       if (!motion || expedition || missionLoading) return;
       if (motion.interacting) interact();
       if (motion.pinchScale !== undefined) {
+        coast.reset(e.timeStamp);
         userZoom = THREE.MathUtils.clamp(userZoom * motion.pinchScale, 0.5, 8);
       } else {
+        if (
+          !mission &&
+          motion.interacting &&
+          live.current.motion &&
+          !reduced.matches
+        )
+          coast.track(motion.dx, motion.dy, e.timeStamp);
         yaw -= motion.dx * 0.004;
         pitch = THREE.MathUtils.clamp(pitch + motion.dy * 0.004, -1.3, 1.3);
       }
@@ -1447,6 +1459,8 @@ function SolarScene(props: Props) {
     const up = (e: PointerEvent) => {
       const click = gesture.end(e.pointerId, e.clientX, e.clientY);
       dragging = gesture.active;
+      if (!dragging && !click && !mission && !expedition && !missionLoading)
+        coast.release(e.timeStamp);
       if (click && !flight && !expedition && !missionLoading) {
         const rect = canvas.getBoundingClientRect();
         pointer.set(
@@ -1462,11 +1476,13 @@ function SolarScene(props: Props) {
       }
     };
     const cancel = (e: PointerEvent) => {
+      coast.reset();
       gesture.cancel(e.pointerId);
       dragging = gesture.active;
     };
     const zoomBy = (amount: number) => {
       if (expedition || missionLoading) return;
+      coast.reset();
       interact();
       userZoom = THREE.MathUtils.clamp(
         userZoom * Math.exp(-amount * 0.18),
@@ -1493,6 +1509,7 @@ function SolarScene(props: Props) {
       )
         return;
       e.preventDefault();
+      coast.reset();
       interact();
       if (e.key === 'ArrowLeft') yaw -= 0.12;
       if (e.key === 'ArrowRight') yaw += 0.12;
@@ -1863,7 +1880,12 @@ function SolarScene(props: Props) {
           telemetry.phase = 'orbit';
         }
       } else if (!missionLoading && !telemetry.ephemerisError) {
-        if (p.motion && !dragging && !reduced.matches) {
+        if (reduced.matches || !p.motion) coast.reset();
+        const release = dragging ? undefined : coast.advance(dt);
+        if (release) {
+          yaw += release.yaw;
+          pitch = THREE.MathUtils.clamp(pitch + release.pitch, -1.3, 1.3);
+        } else if (p.motion && !dragging && !reduced.matches) {
           const body = bodyById[currentDestination as BodyId];
           if (body && (body.parent || automaticView)) {
             orbitDrift =
@@ -1889,7 +1911,9 @@ function SolarScene(props: Props) {
           .add(look);
         camera.position.lerp(
           desired,
-          reduced.matches ? 1 : 1 - Math.exp(-dt * 6),
+          reduced.matches || dragging
+            ? 1
+            : 1 - Math.exp(-dt * (release ? 18 : 8)),
         );
         telemetry = {
           phase: 'orbit',
