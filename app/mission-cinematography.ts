@@ -24,15 +24,38 @@ interface EncounterShot {
   drift: number;
 }
 
+// Offset the sunward pursuit around the recorded pole, in degrees. This
+// keeps the spacecraft on the visible side of the limb near periapsis.
+export const pursuitAzimuth: Partial<Record<string, number>> = {
+  mariner10: -100,
+  pioneer11: 60,
+  cassini: 45,
+};
+
+/** Fixed pursuit framing keeps the viewing direction steady through a
+ * gravity assist. Only the discovery envelope moves the portrait up. */
+export function missionVerticalFraming(
+  frame: { focus: BodyId; discovery?: DiscoveryBeat },
+  mobile: boolean,
+) {
+  const amount = frame.discovery?.amount ?? 0;
+  // Leave space for the rings above on departure and for phone captions below.
+  if (frame.focus === 'saturn')
+    return mobile
+      ? THREE.MathUtils.lerp(0.2, 0.27, amount)
+      : THREE.MathUtils.lerp(-0.04, 0.1, amount);
+  return 0.2 + (mobile ? amount * 0.2 : 0);
+}
+
 // Vary the phase and the apparent rate of approach with the encounter.
 // The two Parker shots share a spacecraft but have different subjects.
 const encounters: Record<string, Partial<Record<BodyId, EncounterShot>>> = {
   cassini: {
     saturn: {
-      entry: -0.44,
-      exit: -0.86,
-      desktop: 6.85,
-      portrait: 13.15,
+      entry: 0.44,
+      exit: 0.86,
+      desktop: 7.55,
+      portrait: 13.7,
       drift: 0.075,
     },
   },

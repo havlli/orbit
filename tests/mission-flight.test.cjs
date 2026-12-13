@@ -21,7 +21,10 @@ const {
 } = require('../app/spacecraft.ts');
 const { milestones } = require('../app/solar-data.ts');
 const { MissionFlight } = require('../app/mission-flight.ts');
-const { MissionPlayback } = require('../app/mission-cinematography.ts');
+const {
+  MissionPlayback,
+  missionVerticalFraming,
+} = require('../app/mission-cinematography.ts');
 const {
   ExpeditionFlight,
   validateTimelapse,
@@ -1898,7 +1901,7 @@ test('every discovery gets a clear close-up at a fixed ephemeris time and return
               );
             target.addScaledVector(
               up,
-              -half * (0.2 + (mobile ? frame.discovery.amount * 0.2 : 0)),
+              -half * missionVerticalFraming(frame, mobile),
             );
             camera.lookAt(target);
             camera.updateMatrixWorld();
@@ -1961,8 +1964,7 @@ function missionProjection(frame, width, height) {
       .addScaledVector(
         up,
         -half *
-          (0.2 +
-            (mobile ? (frame.discovery?.amount ?? 0) * 0.2 : 0) +
+          (missionVerticalFraming(frame, mobile) +
             (mobile && height <= 760 ? 0.055 : 0)),
       ),
   );
@@ -4769,6 +4771,81 @@ test('Mercury, Neptune and the Venus assist clear the timeline during desktop pu
       assert.ok(bottom < 0.76, `${focus} reaches ${bottom} at ${tick / 400}`);
     }
     flight.dispose();
+  }
+});
+
+test('the pursuit sightline clears the dark limb at Mercury and both Saturn flybys', () => {
+  for (const index of [7, 8, 11]) {
+    const data = bundles[index];
+    for (const mobile of [false, true]) {
+      const flight = new MissionFlight(milestones[index], data);
+      for (let tick = 0; tick <= 800; tick++) {
+        flight.seek(tick / 800);
+        const { position, focus } = flight.update(0, true, false, mobile);
+        // The craft sits at the rebased origin. Only foreground worlds can
+        // intercept the ray from its centre to the camera.
+        const center = flight.bodyPositions.get(focus);
+        const ray = position.clone().normalize();
+        const along = center.dot(ray);
+        if (along <= 0 || along >= position.length()) continue;
+        const radius = data.radiiKm[focus] / KM_PER_UNIT;
+        const clearance =
+          center.clone().addScaledVector(ray, -along).length() - radius;
+        assert.ok(
+          clearance > 0.02 * (position.length() - along),
+          `${data.id} crosses the limb at ${tick / 800} (mobile ${mobile})`,
+        );
+      }
+      flight.dispose();
+    }
+  }
+});
+
+test('Saturn’s rings clear the frame during pursuit, observation and departure', () => {
+  for (const index of [8, 11]) {
+    const data = bundles[index];
+    const radius = data.radiiKm.saturn / KM_PER_UNIT;
+    const ring = new THREE.RingGeometry(radius * 1.14, radius * 2.31, 96);
+    ring.rotateX(-Math.PI / 2);
+    const [x, y, z] = data.poles.saturn;
+    const rotation = new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      new THREE.Vector3(x, z, -y).normalize(),
+    );
+    for (const [width, height] of [
+      [1920, 889],
+      [1440, 900],
+      [390, 844],
+      [375, 700],
+      [320, 568],
+    ]) {
+      const flight = new MissionFlight(milestones[index], data);
+      const mobile = width <= 760;
+      for (let tick = 0; tick < 650; tick++) {
+        const frame = flight.update(0.1, false, false, mobile);
+        const bounds = missionSilhouette(
+          [ring],
+          flight.bodyPositions.get('saturn'),
+          rotation,
+          missionProjection(frame, width, height),
+          width,
+          height,
+        );
+        // Short screens show the chapter title only, with the paragraph
+        // available in flight details. The date remains above the rings.
+        const caption = !mobile ? 212 : height <= 650 ? 286 : 350;
+        assert.ok(
+          bounds.minX >= 12 &&
+            bounds.maxX <= width - 12 &&
+            bounds.minY >= (mobile ? 108 : 85) &&
+            bounds.maxY <= height - caption,
+          `${data.id} at ${frame.progress} in ${width}×${height}: ${JSON.stringify(bounds)}`,
+        );
+        if (frame.chapterComplete) break;
+      }
+      flight.dispose();
+    }
+    ring.dispose();
   }
 });
 

@@ -63,7 +63,10 @@ import {
   preloadSpacecraftModel,
   disposeSpacecraft,
 } from './spacecraft';
-import type { DiscoveryBeat } from './mission-cinematography';
+import {
+  missionVerticalFraming,
+  type DiscoveryBeat,
+} from './mission-cinematography';
 import {
   ExpeditionFlight,
   easeFlight,
@@ -1119,7 +1122,8 @@ function SolarScene(props: Props) {
         to: THREE.MathUtils.clamp(progress, 0, 1),
         cameraOffset: camera.position.clone().sub(frame.position),
         lookOffset: look.clone().sub(frame.look),
-        verticalOffset: cameraFraming.vertical - 0.2,
+        verticalOffset:
+          cameraFraming.vertical - missionVerticalFraming(frame, mobile),
       };
       manualMission = false;
       userZoom = 1;
@@ -1251,8 +1255,7 @@ function SolarScene(props: Props) {
               atlasBlend: 0,
               framing: {
                 horizontal: 0.12,
-                vertical:
-                  0.2 + (mobile ? (frame.discovery?.amount ?? 0) * 0.2 : 0),
+                vertical: missionVerticalFraming(frame, mobile),
               },
             };
             const departure =
@@ -1607,8 +1610,7 @@ function SolarScene(props: Props) {
             atlasBlend: 0,
             framing: {
               horizontal: 0.12,
-              vertical:
-                0.2 + (mobile ? (acquisition.discovery?.amount ?? 0) * 0.2 : 0),
+              vertical: missionVerticalFraming(acquisition, mobile),
             },
           });
         }
@@ -1731,7 +1733,7 @@ function SolarScene(props: Props) {
         if (!manualMission)
           cameraFraming = {
             horizontal: 0.12,
-            vertical: 0.2 + (mobile ? (frame.discovery?.amount ?? 0) * 0.2 : 0),
+            vertical: missionVerticalFraming(frame, mobile),
           };
         mission.group.position.set(0, 0, 0);
         mission.group.visible = true;
@@ -2149,9 +2151,11 @@ function SolarScene(props: Props) {
           : departingMission?.group.visible && departingMission.craft.visible
             ? departingMission.craft
             : undefined;
-      pointLight.intensity = spacecraftLighting.update(litCraft, sunPosition)
-        ? 0
-        : 1.6;
+      const hasCraft = spacecraftLighting.update(litCraft, sunPosition);
+      pointLight.intensity = hasCraft ? 0 : 1.6;
+      // Retain a little reflected light on backlit panels and insulation.
+      // The directional light still supplies all direct light and shadows.
+      ambientLight.intensity = hasCraft ? 0.32 : 0.1;
       composer.render();
       if (failed) return;
       if (now - lastReport > (expedition ? 60 : 120)) {

@@ -11,6 +11,7 @@ import { createRouteCoverage } from './route-coverage';
 import { PathPresentation } from './path-presentation';
 import {
   MissionPlayback,
+  pursuitAzimuth,
   discoveryCamera,
   tableauCamera,
   outroCamera,
@@ -241,7 +242,7 @@ export class MissionFlight {
         // See cloud bands across the disk and rings as an ellipse, using the
         // real pole. The body's orientation is never tilted for the camera.
         const opening = Math.sin(
-          THREE.MathUtils.degToRad(body === 'saturn' ? 24 : 30),
+          THREE.MathUtils.degToRad(body === 'saturn' ? 22 : 30),
         );
         // Saturn's dense rings obscure their structure from the unlit side.
         // Choose the Sun-facing hemisphere for this editorial camera, keeping
@@ -257,6 +258,12 @@ export class MissionFlight {
           .addScaledVector(pole, height);
       }
     }
+    const azimuth = pursuitAzimuth[this.data.id];
+    if (azimuth)
+      direction.applyAxisAngle(
+        this.poleFor(body),
+        THREE.MathUtils.degToRad(azimuth),
+      );
     this.cameraDirections.set(body, direction);
     return direction.clone();
   }
