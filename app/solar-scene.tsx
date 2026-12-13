@@ -104,6 +104,7 @@ export interface FlightTelemetry {
   transitionProgress?: number;
   transitionClock?: boolean;
   chapterTransfer?: boolean;
+  decadeJump?: boolean;
   discovery?: DiscoveryBeat;
   chapterComplete?: boolean;
   closingProgress?: number;
@@ -1635,6 +1636,9 @@ function SolarScene(props: Props) {
           transitionProgress: frame.progress,
           transitionClock: !!expedition.data,
           chapterTransfer: true,
+          decadeJump:
+            Math.abs(expedition.to.et - expedition.from.et) >=
+            10 * 365.25 * 86400,
           discovery: incoming?.discovery,
           missionPhase: incoming?.phase,
           focus: incoming?.focus ?? expedition.to.focus,

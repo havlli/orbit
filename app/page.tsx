@@ -436,6 +436,12 @@ export default function Home() {
     (!activeMission || !telemetry.ready);
   const bridgeVisible = transferring || closing > 0 || preparingHandoff;
   const bridgeMission = closing > 0 ? milestones[step + 1] : milestone;
+  const decadeJump = transferring
+    ? telemetry.decadeJump
+    : !!bridgeMission &&
+      Number(bridgeMission.year) -
+        Number(milestones[closing > 0 ? step : step - 1]?.year) >=
+        10;
   const arrivalBody =
     milestone?.body === 'belt'
       ? bodyById.belt
@@ -1075,6 +1081,14 @@ export default function Home() {
               <span aria-hidden="true">{briefingOpen ? '−' : '+'}</span>
             </button>
           )}
+          {journey &&
+            step === milestones.length - 1 &&
+            dwell === 1 &&
+            !briefingOpen && (
+              <button className="ending-atlas" onClick={overview}>
+                Explore the atlas <ArrowUpRight size={14} aria-hidden="true" />
+              </button>
+            )}
           {journey ? (
             <div className="mission-details" id="mission-briefing">
               <p className="mobile-briefing-description">{description}</p>
@@ -1486,14 +1500,25 @@ export default function Home() {
                   ? 'HISTORICAL TIME-LAPSE'
                   : 'CAMERA IN FLIGHT'}
             </p>
-            <p className="transfer-year">
+            <p
+              className={decadeJump ? 'transfer-year' : 'transfer-date'}
+              aria-live="off"
+            >
               {telemetry.utc
-                ? new Date(telemetry.utc).getUTCFullYear()
+                ? decadeJump
+                  ? new Date(telemetry.utc).getUTCFullYear()
+                  : new Date(telemetry.utc).toLocaleDateString('en-GB', {
+                      month: 'short',
+                      year: 'numeric',
+                      timeZone: 'UTC',
+                    })
                 : mode === 'story'
                   ? (milestone?.year ?? 'PREPARING')
                   : 'ATLAS'}
             </p>
-            <p>{closing > 0 ? 'Leaving the encounter' : transitionLabel}</p>
+            {decadeJump && (
+              <p>{closing > 0 ? 'Leaving the encounter' : transitionLabel}</p>
+            )}
             <div className="transfer-progress" aria-hidden="true">
               <span
                 style={{
@@ -1502,7 +1527,11 @@ export default function Home() {
               />
             </div>
             <p className="transfer-destination">
-              <span>{mode === 'atlas' ? 'Destination' : 'Next encounter'}</span>
+              {decadeJump && (
+                <span>
+                  {mode === 'atlas' ? 'Destination' : 'Next encounter'}
+                </span>
+              )}
               <strong>
                 {bridgeMission?.mission ?? body?.name ?? 'Solar system'}
               </strong>

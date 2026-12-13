@@ -47,7 +47,14 @@ export default function ArchiveViewer({
         </span>
         <Expand size={14} aria-hidden="true" />
       </DialogTrigger>
-      <DialogContent className="archive-dialog">
+      <DialogContent
+        className="archive-dialog"
+        initialFocus={() =>
+          document.querySelector<HTMLElement>(
+            '.archive-dialog [data-slot="dialog-close"]',
+          )
+        }
+      >
         {photo && (
           <div className="archive-plate">
             <Image
