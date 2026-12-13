@@ -74,6 +74,22 @@ Eight unchanged official USGS browse maps add 991,761 bytes. [Exact sources, cre
 | Vesta | NASA/JPL-Caltech/UCLA/MPS/DLR/IDA; Dawn Team | Monochrome; producer repaired a longitude-wrap seam with neighboring pixels |
 
 Additional moons without an installed map use plain ellipsoids with JPL/PCK axis proportions, explicitly labeled as untextured. No borrowed lunar terrain is substituted.
+
+## Additional surface maps
+
+The [six additional maps](textures/solar/atlas-maps.json) are simple cylindrical mosaics. All retain their original exposure differences, shadows and seams. Surface rotation is illustrative. The five browse images use the full original public-domain files from the USGS Astrogeology Science Center. See the manifest for source links, projection details and checksums.
+
+| Moon | Credit | Coverage and processing |
+|---|---|---|
+| Phobos | Mars Express HRSC Instrument Team, Europlanet Research Infrastructure | Mars Express and Viking mosaic with dark gaps retained |
+| Dione | NASA/JPL/Space Science Institute | Cassini mosaic supplemented with Voyager frames |
+| Tethys | T. Roatsch, E. Kersten, A. Hoffmeister, M. Wahlisch, NASA/JPL/Space Science Institute | Cassini monochrome mosaic |
+| Rhea | T. Roatsch, E. Kersten, A. Hoffmeister, M. Wahlisch, NASA/JPL/Space Science Institute | Cassini and Voyager monochrome mosaic |
+| Iapetus | Space Science Institute, Cassini Team, Jet Propulsion Laboratory | Voyager polar coverage supplements Cassini imagery |
+| Mimas | NASA/JPL-Caltech/Space Science Institute | PIA17214, June 2017 Cassini map reduced to 1024 × 512 |
+
+Deimos and the five major moons of Uranus have separate credited spacecraft portraits. Those views show only the photographed areas. Their geographic coverage does not extend around the illustrated globes. The optional silent preview uses the same credited scene assets as the expedition, with cuts and time compression.
+
 # Cinematic detail and celestial background — 2026-09-11
 
 The following assets supplement the original 2k maps. All are local; no runtime

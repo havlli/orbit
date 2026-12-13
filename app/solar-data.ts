@@ -66,6 +66,7 @@ export const bodies: Body[] = [
     featureText:
       'The Sun’s outer atmosphere reaches far beyond its visible surface. In 2021, Parker Solar Probe became the first spacecraft to fly through it.',
     featureView: 'corona',
+    mapNote: 'Illustrative corona · no fixed crossing boundary.',
     source: nasa + 'sun/facts/',
   },
   {
@@ -301,8 +302,7 @@ export const bodies: Body[] = [
     featureText:
       'Its dark rings share the planet’s tilted equator. This view makes the unusual orientation visible against the rest of the solar system.',
     featureView: 'rings',
-    mapNote:
-      'Schematic rings: widths and brightness are exaggerated; some inner and outer rings are omitted.',
+    mapNote: 'Schematic rings · widths enlarged, some bands omitted.',
     source: nasa + 'uranus/facts/',
   },
   {
@@ -314,6 +314,7 @@ export const bodies: Body[] = [
     angle: 5.8,
     color: '#6494e1',
     texture: 'neptune-2k.jpg',
+    mapNote: 'Enhanced color · atmospheric portrait.',
     au: '30.1',
     diameter: '49,528 km',
     period: '165 Earth years',
@@ -329,6 +330,7 @@ export const bodies: Body[] = [
   {
     id: 'pluto',
     texture: 'pluto.jpg',
+    mapNote: 'Black southern area · missing imagery.',
     name: 'Pluto',
     kind: 'DWARF PLANET',
     radius: 0.44,
