@@ -36,7 +36,7 @@ import {
 import { PlanetDetail, cloudDetailSurface } from './planet-detail';
 import { SharedBodySpheres } from './body-spheres';
 import { ringFragment } from './planet-rings';
-import { createCometMaterial } from './comet-material';
+import { createCometTail } from './comet-material';
 import {
   bodyVertex,
   bodyFragment,
@@ -216,9 +216,7 @@ function SolarScene(props: Props) {
     scene.add(orbitGroup);
     const atlasOrbits: THREE.Line[] = [];
     const atlasOrbitMaterials = new Map<THREE.LineBasicMaterial, number>();
-    let atlasCometTail:
-      | THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>
-      | undefined;
+    let atlasCometTail: ReturnType<typeof createCometTail> | undefined;
     let mission: MissionFlight | null = null;
     let expedition: ExpeditionFlight | null = null;
     let departingMission: MissionFlight | null = null;
@@ -619,7 +617,7 @@ function SolarScene(props: Props) {
         group.add(tilt);
         const geometry =
           b.id === 'comet'
-            ? new THREE.IcosahedronGeometry(b.radius, 2)
+            ? new THREE.IcosahedronGeometry(b.radius, 24)
             : spheres.geometry;
         if (b.id === 'comet') {
           if (b.shape) geometry.scale(...b.shape);
@@ -630,9 +628,18 @@ function SolarScene(props: Props) {
             const x = vertices.getX(i),
               y = vertices.getY(i),
               z = vertices.getZ(i);
+            const waist =
+              1 - 0.31 * Math.exp(-((x / b.radius - 0.23) ** 2) * 13);
             const relief =
-              1 + 0.11 * Math.sin(x * 47 + y * 29) * Math.sin(z * 53 - y * 31);
-            vertices.setXYZ(i, x * relief, y * relief, z * relief);
+              1 +
+              0.08 * Math.sin(x * 17 + y * 9) * Math.sin(z * 23 - y * 11) +
+              0.018 * Math.sin(x * 71 - z * 39) * Math.sin(z * 83 + y * 67);
+            vertices.setXYZ(
+              i,
+              x * relief,
+              y * relief * waist + x * 0.22,
+              z * relief * waist,
+            );
           }
           geometry.scale(1.7, 0.72, 1);
           geometry.computeVertexNormals();
@@ -822,31 +829,12 @@ function SolarScene(props: Props) {
           resources.push(gg, gm);
         }
         if (b.id === 'comet') {
-          const tailGeo = new THREE.BufferGeometry();
-          const pts = new Float32Array(2200 * 3);
-          const cols = new Float32Array(2200 * 3);
-          const away = center.clone().normalize();
-          const cross = new THREE.Vector3(-away.z, 0, away.x);
-          for (let i = 0; i < 2200; i++) {
-            const t = seeded(),
-              r = seeded() * (0.2 + t * 2),
-              a = seeded() * Math.PI * 2;
-            const v = away
-              .clone()
-              .multiplyScalar(t * 22)
-              .addScaledVector(cross, Math.cos(a) * r + t * t * 3);
-            v.y += Math.sin(a) * r;
-            pts.set(v.toArray(), i * 3);
-            cols.set([0.3 * (1 - t), 0.6 * (1 - t), 0.8 * (1 - t)], i * 3);
-          }
-          tailGeo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
-          tailGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-          const tm = createCometMaterial();
-          const tail = new THREE.Points(tailGeo, tm);
-          atlasCometTail = tail;
-          tail.name = 'atlas-comet-tail';
-          group.add(tail);
-          resources.push(tailGeo, tm);
+          atlasCometTail = createCometTail(center, seeded);
+          group.add(atlasCometTail.tail);
+          resources.push(
+            atlasCometTail.tail.geometry,
+            atlasCometTail.tail.material,
+          );
         }
       }
     }
@@ -1560,7 +1548,8 @@ function SolarScene(props: Props) {
         !!mission && !missionLoading && mission.data.id === 'sputnik',
       );
       const precedingView = historicalView;
-      if (p.motion && !reduced.matches) elapsed += dt;
+      if (p.motion && !p.flightPaused && !reduced.matches && !historical)
+        elapsed += dt;
       if (p.request.serial !== lastSerial) {
         lastSerial = p.request.serial;
         void beginFlight(p.request, p.request.entrance || lastSerial === 0);
@@ -2069,8 +2058,9 @@ function SolarScene(props: Props) {
       for (const [material, opacity] of atlasOrbitMaterials)
         material.opacity = opacity * atlasPathPresence;
       if (atlasCometTail) {
-        atlasCometTail.visible = atlasIllustration > 0.001;
-        atlasCometTail.material.opacity = 0.7 * atlasIllustration;
+        atlasCometTail.tail.visible = atlasIllustration > 0.001;
+        atlasCometTail.tail.material.opacity = 0.7 * atlasIllustration;
+        atlasCometTail.time.value = elapsed;
       }
       // The band remains across every destination and follows the layout.
       // Only the undated individual rocks leave before historical time moves.

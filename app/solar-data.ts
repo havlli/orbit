@@ -385,9 +385,11 @@ export const bodies: Body[] = [
       'As an icy body approaches the Sun, warming material escapes to form a coma and tails.',
     feature: 'Follow the tail',
     featureText:
-      'A comet’s ion tail points away from the Sun, shaped by the solar wind. This is a schematic comet, not a reconstruction of a specific object.',
+      'The blue ion tail points away from the Sun. Dust fans out along a curve.',
+    mapNote:
+      'Illustrated nucleus and tails · colors distinguish the two streams.',
     featureView: 'tail',
-    source: nasa + 'solar-system/comets/',
+    source: nasa + 'solar-system/comets/facts/',
   },
   ...smallBodies,
 ];
