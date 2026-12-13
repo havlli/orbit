@@ -2047,14 +2047,15 @@ function SolarScene(props: Props) {
       canvas.removeEventListener('pointercancel', cancel);
       canvas.removeEventListener('wheel', wheel);
       canvas.removeEventListener('keydown', key);
-      mission?.dispose();
-      departingMission?.dispose();
-      resources.forEach((r) => r.dispose());
-      textures.forEach((t) => t.dispose());
-      composer.dispose();
-      renderer.dispose();
       canvas.remove();
       controller.current = null;
+      void composer.dispose().then(() => {
+        mission?.dispose();
+        departingMission?.dispose();
+        resources.forEach((r) => r.dispose());
+        textures.forEach((t) => t.dispose());
+        renderer.dispose();
+      });
     };
   }, [props.controller]);
 

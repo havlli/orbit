@@ -7473,10 +7473,48 @@ test('scene and spacecraft preparation compile the same linear HDR program used 
   assert.equal(renderer.toneMapping, THREE.ACESFilmicToneMapping);
   assert.equal(renderer.outputColorSpace, THREE.SRGBColorSpace);
   assert.equal(renderer.shadowMap.type, THREE.PCFShadowMap);
-  rendering.dispose();
+  await rendering.dispose();
   previous.dispose();
   programs.dispose();
   disposeSpacecraft(craft);
+});
+
+test('scene teardown waits for both opening and arrival programs, including a failed compile', async () => {
+  const { createSceneRendering } = require('../app/scene-rendering.ts');
+  const scene = new THREE.Scene();
+  const pending = [];
+  let releases = 0;
+  const renderer = {
+    capabilities: { maxSamples: 4 },
+    getRenderTarget: () => null,
+    getActiveCubeFace: () => 0,
+    getActiveMipmapLevel: () => 0,
+    setRenderTarget(target) {
+      if (target && !pending.length)
+        target.addEventListener('dispose', () => releases++);
+    },
+    compileAsync() {
+      return new Promise((resolve, reject) =>
+        pending.push({ resolve, reject }),
+      );
+    },
+  };
+  const rendering = createSceneRendering(
+    renderer,
+    scene,
+    new THREE.PerspectiveCamera(),
+  );
+  const opening = rendering.compile(scene);
+  const arrival = rendering.compile(new THREE.Group());
+  const cleanup = rendering.dispose();
+  assert.equal(releases, 0);
+  pending[0].resolve(scene);
+  await opening;
+  assert.equal(releases, 0);
+  pending[1].reject(new Error('program unavailable'));
+  await assert.rejects(arrival, /program unavailable/);
+  await cleanup;
+  assert.equal(releases, 1);
 });
 
 test('HDR preparation restores the active target before waiting, throwing or rejecting', async () => {
@@ -7537,7 +7575,7 @@ test('HDR preparation restores the active target before waiting, throwing or rej
     assert.equal(face, 4);
     assert.equal(level, 2);
   }
-  rendering.dispose();
+  await rendering.dispose();
   previous.dispose();
   next.dispose();
 });

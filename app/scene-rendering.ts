@@ -29,6 +29,7 @@ export function createSceneRendering(
   const output = new OutputPass();
   output.renderToScreen = true;
   const drawingSize = new THREE.Vector2();
+  const compiling = new Set<Promise<unknown>>();
   return {
     setSize() {
       const samples = sampleCount();
@@ -49,7 +50,9 @@ export function createSceneRendering(
       try {
         // Scene shaders write linear HDR; only the output pass maps to screen.
         renderer.setRenderTarget(target);
-        return renderer.compileAsync(object, camera, lighting);
+        const ready = renderer.compileAsync(object, camera, lighting);
+        compiling.add(ready);
+        return ready.finally(() => compiling.delete(ready));
       } finally {
         // Compilation collects its parameters synchronously, then waits for
         // programs without holding the live renderer on a preparation target.
@@ -61,7 +64,10 @@ export function createSceneRendering(
       renderer.render(scene, camera);
       output.render(renderer, target, target, 0, false);
     },
-    dispose() {
+    async dispose() {
+      // Program readiness checks still reference the materials after a scene
+      // is detached. Retire the render target and scene together when idle.
+      if (compiling.size) await Promise.allSettled(compiling);
       output.dispose();
       target.dispose();
     },
