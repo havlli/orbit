@@ -7,6 +7,7 @@ import {
 } from './mission-journeys';
 import { missionRecords } from './ephemeris';
 import { archiveFor } from './mission-archive';
+import { atlasArchive } from './atlas-archive';
 import ArchiveViewer from './archive-viewer';
 import SceneStory from './scene-story';
 import ReadingChapter from './reading-chapter';
@@ -412,6 +413,7 @@ export default function Home() {
   const milestone = mode === 'story' && step >= 0 ? milestones[step] : null;
   const journey = milestone?.journey;
   const record = milestone ? missionRecords[step] : null;
+  const portrait = mode === 'atlas' && body ? atlasArchive[body.id] : undefined;
   const archive = record && !welcomeOpen && archiveFor(record.id);
   const archiveViewer =
     archive && journey ? (
@@ -995,7 +997,7 @@ export default function Home() {
     >
       <SolarScene
         request={request}
-        motion={motion}
+        motion={motion && !archiveOpen}
         flightPaused={welcomeOpen || held || archiveOpen}
         speed={speed}
         paths={paths}
@@ -1061,6 +1063,13 @@ export default function Home() {
                   ))}
                 </h1>
                 <p className="narrative-description">{description}</p>
+                {body?.mapNote && !atlasNotesVisible && (
+                  <p className="portrait-coverage">
+                    {portrait
+                      ? 'Illustrated shape · photo in field notes'
+                      : body.mapNote}
+                  </p>
+                )}
               </div>
             </>
           )}
@@ -1348,6 +1357,14 @@ export default function Home() {
                 {renderAtlasNotes && (
                   <>
                     <p className="atlas-note-description">{description}</p>
+                    {portrait && (
+                      <ArchiveViewer
+                        key={body.id}
+                        record={portrait}
+                        discovery={body.description}
+                        onOpenChange={setArchiveOpen}
+                      />
+                    )}
                     <dl className="atlas-facts">
                       <div>
                         <dt>MEAN DISTANCE FROM THE SUN</dt>

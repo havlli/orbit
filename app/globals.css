@@ -2259,6 +2259,20 @@ h1 > span {
 .atlas-field-details {
   display: contents;
 }
+.portrait-coverage {
+  margin: 6px 0 0;
+  color: #b7cecd;
+  font-size: 11px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.atlas-field-details .archive-trigger {
+  margin: 4px 0;
+}
+.atlas-field-details .archive-thumbnail {
+  height: 38px;
+  flex-basis: 50px;
+}
 .atlas-note-actions > .atlas-notes-toggle,
 .atlas-note-description,
 .atlas-facts {
