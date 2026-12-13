@@ -57,6 +57,18 @@ const records: Partial<Record<keyof typeof journeys, ArchiveRecord>> = {
       alt: 'Buzz Aldrin in a white spacesuit casts a long shadow across dusty bootprints.',
     },
   },
+  pioneer11: {
+    title: 'The F ring seen by Cassini',
+    date: 'Later observation · 10 May 2008',
+    caption:
+      'Nearly three decades after Pioneer 11’s discovery, Cassini photographed the sunlit F ring from below the ring plane. Faint strands spiral around the brilliant central strand.',
+    credit: 'NASA/JPL/Space Science Institute · PIA09919',
+    source: 'https://science.nasa.gov/photojournal/f-ring-close-up/',
+    image: {
+      src: '/archive/pioneer11.webp',
+      alt: 'A narrow white diagonal line flanked on both sides by fainter, nearly parallel strands.',
+    },
+  },
   neptune: {
     title: 'The Great Dark Spot',
     date: 'August 1989 · 45 hours before closest approach',
@@ -81,6 +93,14 @@ const records: Partial<Record<keyof typeof journeys, ArchiveRecord>> = {
       src: '/archive/huygens.webp',
       alt: 'Rounded pebbles on an orange plain fade into the haze at Titan’s horizon.',
     },
+  },
+  philae: {
+    title: 'A cliff beside Philae',
+    date: 'After landing · November 2014',
+    caption:
+      'After its final bounce, the lander photographed a wall of rock at its resting place. Open the original view of Perihelion Cliff to compare the craggy surface with the illustrated nucleus.',
+    credit: '© ESA/Rosetta/Philae/CIVA · PIA19095',
+    source: 'https://images.nasa.gov/details/PIA19095',
   },
   horizons: {
     title: 'Looking back at Pluto',
