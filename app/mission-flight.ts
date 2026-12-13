@@ -325,10 +325,23 @@ export class MissionFlight {
     const look = craftState
       ? cameraCenter.clone().multiplyScalar(0.46)
       : cameraCenter.clone();
-    const extent = Math.max(
-      cameraRadius * (focus === 'saturn' ? 9.5 : 4.8),
-      cameraCenter.length() * 2.7,
-    );
+    // At closest approach the apparent limb can swing down behind the
+    // timeline. Widen these two pursuits before the discovery dolly begins.
+    const framing =
+      focus === 'saturn'
+        ? 9.5
+        : !mobile && focus === 'mercury'
+          ? 8.6
+          : !mobile && focus === 'neptune'
+            ? 7.1
+            : 4.8;
+    const globe = cameraRadius * framing;
+    const separation = cameraCenter.length() * 2.7;
+    // A soft maximum joins the two distance laws with matching velocities.
+    // Outside this band, both original distance constraints hold exactly.
+    const band = Math.max(1e-12, globe * 0.26);
+    const blend = Math.max(0, band - Math.abs(globe - separation));
+    const extent = Math.max(globe, separation) + (blend * blend) / (4 * band);
     const distance = extent * (mobile ? 1.65 : 1);
     const position = look.clone().addScaledVector(cameraSide, distance);
     if (position.distanceTo(center) < radius * 1.2)

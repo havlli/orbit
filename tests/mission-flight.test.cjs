@@ -4745,6 +4745,40 @@ test('single-encounter pursuit keeps its viewing direction through the gravity-a
   }
 });
 
+test('Mercury and Neptune clear the timeline during desktop pursuit', () => {
+  for (const index of [7, 10]) {
+    const flight = new MissionFlight(milestones[index], bundles[index]);
+    const camera = new THREE.PerspectiveCamera(42, 1920 / 889, 1e-10, 30000);
+    const tangent = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    for (let tick = 0; tick <= 400; tick++) {
+      flight.seek(tick / 400);
+      const { position, look, focus } = flight.update(0, true, false, false);
+      const center = flight.bodyPositions.get(focus);
+      const radius = bundles[index].radiiKm[focus] / KM_PER_UNIT;
+      const forward = look.clone().sub(position).normalize();
+      const right = new THREE.Vector3()
+        .crossVectors(forward, camera.up)
+        .normalize();
+      const up = new THREE.Vector3().crossVectors(right, forward);
+      const half = position.distanceTo(look) * tangent;
+      camera.position.copy(position);
+      camera.lookAt(
+        look
+          .clone()
+          .addScaledVector(right, -half * camera.aspect * 0.12)
+          .addScaledVector(up, -half * 0.2),
+      );
+      camera.updateMatrixWorld();
+      const { y, z } = center.clone().applyMatrix4(camera.matrixWorldInverse);
+      // Tangent to the lower edge of the disk in the camera's vertical plane.
+      const edge = Math.atan2(y, -z) - Math.asin(radius / Math.hypot(y, z));
+      const bottom = 0.5 - Math.tan(edge) / (2 * tangent);
+      assert.ok(bottom < 0.76, `${focus} reaches ${bottom} at ${tick / 400}`);
+    }
+    flight.dispose();
+  }
+});
+
 test('giant-planet pursuit frames cloud bands and Saturn rings against their recorded poles', () => {
   for (const index of [6, 8, 9, 10, 11]) {
     const flight = new MissionFlight(milestones[index], bundles[index]);
