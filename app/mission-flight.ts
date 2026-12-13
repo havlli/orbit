@@ -363,6 +363,7 @@ export class MissionFlight {
         discovery,
         mobile,
         this.poleFor(discovery.body),
+        this.data.id,
       );
       if (discovery.subject !== 'probe')
         this.craft.scale.multiplyScalar(1 - discovery.amount * 0.75);

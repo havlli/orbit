@@ -4744,6 +4744,33 @@ test('giant-planet pursuit frames cloud bands and Saturn rings against their rec
   }
 });
 
+test('Saturn insertion sweeps into shadow and rejoins the same moving pursuit', () => {
+  const index = bundles.findIndex((data) => data.id === 'cassini');
+  const record = bundles[index];
+  const at = record.events[0].progress;
+  for (const mobile of [false, true]) {
+    const flight = new MissionFlight(milestones[index], record);
+    const duration = milestones[index].journey.seconds;
+    const start = flight.update(at * duration, false, false, mobile);
+    const center = flight.bodyPositions.get('saturn').clone();
+    const light = flight.bodyPositions.get('sun').clone().sub(center);
+    const hold = MissionPlayback.revealSeconds;
+    const a = flight.update(hold * 0.3, false, false, mobile);
+    const b = flight.update(hold * 0.36, false, false, mobile);
+    assert.equal(a.et, b.et);
+    assert.equal(b.et, start.et);
+    const from = a.position.clone().sub(center);
+    const to = b.position.clone().sub(center);
+    assert.ok(to.angleTo(light) > from.angleTo(light) + 0.2);
+    assert.ok(to.length() < from.length());
+    const end = flight.update(hold * 0.34, false, false, mobile);
+    assert.ok(end.position.distanceTo(start.position) < 1e-8);
+    assert.ok(end.look.distanceTo(start.look) < 1e-8);
+    assert.ok(flight.update(0.1, false, false, mobile).et > start.et);
+    flight.dispose();
+  }
+});
+
 test('discovery portraits keep moving sideways through the reading interval at one epoch', () => {
   for (const index of [2, 3, 6, 8, 9, 10, 11, 14]) {
     const flight = new MissionFlight(milestones[index], bundles[index]);

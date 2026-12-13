@@ -14,6 +14,24 @@ export interface DiscoveryBeat {
   kind?: 'encounter' | 'tableau';
 }
 
+interface EncounterShot {
+  /** Azimuths in radians around the imported pole, measured from pursuit. */
+  entry: number;
+  exit: number;
+  /** Distance in equatorial radii. */
+  desktop: number;
+  portrait: number;
+  drift: number;
+}
+
+const insertion: EncounterShot = {
+  entry: -0.44,
+  exit: -0.86,
+  desktop: 6.85,
+  portrait: 13.15,
+  drift: 0.075,
+};
+
 /** A camera interlude holds the exact encounter epoch. It does not invent a
  * spacecraft loiter or extend source coverage. The shared clock resumes when
  * the camera has returned to its pursuit pose. */
@@ -204,7 +222,9 @@ export function discoveryCamera(
   beat: DiscoveryBeat,
   mobile: boolean,
   pole = new THREE.Vector3(0, 1, 0),
+  mission?: string,
 ) {
+  const shot = mission === 'cassini' ? insertion : undefined;
   const start = position.clone().sub(center);
   const light =
     beat.body === 'sun' && beat.subject !== 'probe'
@@ -229,12 +249,18 @@ export function discoveryCamera(
     );
   // A slow lateral reveal continues throughout the observation hold. The
   // envelope below returns exactly to the original pursuit pose at both ends.
-  const passage = easeFlight((beat.progress - 0.16) / 0.68);
+  const passage = shot
+    ? easeFlight((beat.progress - 0.13) / 0.74)
+    : easeFlight((beat.progress - 0.16) / 0.68);
   const arc =
     beat.subject === 'probe' ? 0.1 : beat.body === 'saturn' ? 0.24 : 0.3;
   direction.applyAxisAngle(
     pole,
-    THREE.MathUtils.lerp(-arc / 2, arc / 2, passage),
+    THREE.MathUtils.lerp(
+      shot?.entry ?? -arc / 2,
+      shot?.exit ?? arc / 2,
+      passage,
+    ),
   );
   const rotation = new THREE.Quaternion().setFromUnitVectors(
     start.clone().normalize(),
@@ -244,10 +270,17 @@ export function discoveryCamera(
     .clone()
     .normalize()
     .applyQuaternion(new THREE.Quaternion().slerp(rotation, beat.amount));
-  const closeDistance =
-    radius *
-    (beat.body === 'saturn' || (mobile && beat.body === 'uranus') ? 8.4 : 4.8) *
-    (mobile ? 1.55 : 1);
+  // Carry the lateral pass through the hold while easing inward. The
+  // independent return envelope restores the original pursuit ray and range.
+  const closeDistance = shot
+    ? radius *
+      (mobile ? shot.portrait : shot.desktop) *
+      (1 + shot.drift * (1 - 2 * passage))
+    : radius *
+      (beat.body === 'saturn' || (mobile && beat.body === 'uranus')
+        ? 8.4
+        : 4.8) *
+      (mobile ? 1.55 : 1);
   const distance = Math.exp(
     THREE.MathUtils.lerp(
       Math.log(Math.max(start.length(), radius * 1.3)),
@@ -260,7 +293,7 @@ export function discoveryCamera(
   // small world when only 1% of an interplanetary offset remains.
   const span = start.length() - closeDistance;
   const gaze =
-    Math.abs(span) < 1e-10
+    shot || Math.abs(span) < 1e-10
       ? beat.amount
       : 1 - (distance - closeDistance) / span;
   look.lerp(center, THREE.MathUtils.clamp(gaze, 0, 1));
