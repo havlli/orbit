@@ -240,6 +240,9 @@ function SolarScene(props: Props) {
     let manualMission = false;
     let manualPauseSeen = false;
     let missionLoading = false;
+    let firstPortraitFrame: number | undefined;
+    let openingMapsStarted = false;
+    let openingJourneyPending = false;
     let loadSerial = 0;
     let pendingSeek: number | undefined;
     let width = 1,
@@ -1145,6 +1148,15 @@ function SolarScene(props: Props) {
         framing: { ...cameraFraming },
       };
     }
+    function prepareNextChapter(index: number) {
+      void loadTimelapse().catch(() => {});
+      const next = index + 1;
+      if (next < milestones.length) {
+        void loadEphemeris(next).catch(() => {});
+        preloadSpacecraftModel(milestones[next].mission);
+      }
+    }
+
     async function beginFlight(req: FlightRequest, instant = false) {
       if (!positions.size) return;
       automaticOrbit.reset();
@@ -1164,6 +1176,7 @@ function SolarScene(props: Props) {
             ? { width, height, subject: selected, minimumRingAperture: 0.55 }
             : undefined;
       const ticket = ++loadSerial;
+      openingJourneyPending = false;
       manualMission = false;
       pendingSeek = undefined;
       seekMotion = null;
@@ -1186,16 +1199,19 @@ function SolarScene(props: Props) {
           live.current.onTelemetry(telemetry);
           try {
             // Keep the outgoing composition intact until both records are ready.
+            const opening = instant && req.missionIndex === 0;
             const [data, overview, spacecraft] = await Promise.all([
               loadEphemeris(req.missionIndex),
               historicalView && historicalView.atlasBlend !== 1 && !instant
                 ? loadTimelapse()
                 : Promise.resolve(null),
               loadSpacecraftModel(milestone.mission),
-              worldTextures.prepare(
-                milestone.body,
-                milestone.body === 'sun' ? 'venus' : selected?.parent,
-              ),
+              opening
+                ? undefined
+                : worldTextures.prepare(
+                    milestone.body,
+                    milestone.body === 'sun' ? 'venus' : selected?.parent,
+                  ),
             ]);
             if (disposed || ticket !== loadSerial) {
               disposeSpacecraft(spacecraft);
@@ -1258,13 +1274,9 @@ function SolarScene(props: Props) {
               mission.group.visible = true;
             }
             missionLoading = false;
-            // The next chapter needs no network round trip for the wide time-lapse.
-            void loadTimelapse().catch(() => {});
-            const nextIndex = req.missionIndex + 1;
-            if (nextIndex < milestones.length) {
-              void loadEphemeris(nextIndex).catch(() => {});
-              preloadSpacecraftModel(milestones[nextIndex].mission);
-            }
+            // Atlas visitors never need the historical transfer data.
+            if (opening) openingJourneyPending = true;
+            else prepareNextChapter(req.missionIndex);
           } catch {
             if (disposed || ticket !== loadSerial) return;
             missionLoading = false;
@@ -1553,6 +1565,20 @@ function SolarScene(props: Props) {
       if (p.request.serial !== lastSerial) {
         lastSerial = p.request.serial;
         void beginFlight(p.request, p.request.entrance || lastSerial === 0);
+      }
+      // Stagger the large uploads through the portrait fade. An explicit
+      // choice always takes priority, including during initial loading.
+      firstPortraitFrame ??= now;
+      const portraitAge = now - firstPortraitFrame;
+      const opening = p.introActive && !p.introLeaving;
+      if (openingJourneyPending && !opening) {
+        openingJourneyPending = false;
+        prepareNextChapter(0);
+      }
+      if (!openingMapsStarted && (!opening || portraitAge >= 650)) {
+        openingMapsStarted = true;
+        if (p.request.missionIndex === 0)
+          void worldTextures.prepare('moon', 'sun');
       }
       pathPresence = pathVisibility.update(
         p.paths && !flight && !expedition && !seekMotion && !missionLoading,
@@ -2028,16 +2054,18 @@ function SolarScene(props: Props) {
           dt,
           reduced.matches,
         ),
+        !opening || portraitAge >= 1200,
       );
-      details.update(
-        (historical
-          ? (telemetry.discovery?.body ?? telemetry.focus)
-          : undefined) ?? p.request.destination,
-        dt,
-        reduced.matches,
-        p.request.destination,
-        { camera, height },
-      );
+      if (!opening || portraitAge >= 350)
+        details.update(
+          (historical
+            ? (telemetry.discovery?.body ?? telemetry.focus)
+            : undefined) ?? p.request.destination,
+          dt,
+          reduced.matches,
+          p.request.destination,
+          { camera, height },
+        );
       const saturn = bodyMeshes.get('saturn');
       if (saturn) {
         const group = bodyGroups.get('saturn')!;
@@ -2142,10 +2170,6 @@ function SolarScene(props: Props) {
         if (disposed || failed) return;
         buildBodies();
         await composer.compile(scene);
-        if (disposed || failed) return;
-        if (live.current.request.destination === 'overview')
-          await worldTextures.prepare('overview');
-        else void worldTextures.prepare('moon', 'sun');
         if (disposed || failed) return;
         setStatus('ready');
         setLoadProgress(100);
