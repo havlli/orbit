@@ -6493,6 +6493,16 @@ test('sky exposure follows visible illuminated coverage in any rebased scale', (
   const sun = new THREE.Vector3(0, 0, 20);
   const lit = meter.target(camera, [body], sun);
   assert.ok(lit > 0.42 && lit < 0.9);
+  assert.equal(
+    meter.target(camera, [body], sun, 0),
+    1,
+    'a flyby leaves the journey sky steady',
+  );
+  assert.ok(meter.target(camera, [body], sun, 0.5) > lit);
+  assert.ok(
+    meter.target(camera, [{ ...body, emissive: true }], sun, 0) < lit,
+    'a close solar approach still attenuates the background',
+  );
   assert.equal(meter.target(camera, [], sun), 1);
   object.visible = false;
   assert.equal(meter.target(camera, [body], sun), 1);

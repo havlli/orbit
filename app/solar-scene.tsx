@@ -1979,7 +1979,7 @@ function SolarScene(props: Props) {
         camera,
         width,
         skyExposure.update(
-          skyExposure.target(camera, skyLightBodies, sunPosition),
+          skyExposure.target(camera, skyLightBodies, sunPosition, atlasBlend),
           dt,
           reduced.matches,
         ),

@@ -162,19 +162,29 @@ export function createCelestialSky(renderer: THREE.WebGLRenderer) {
       attribute vec3 color;
       uniform float pixelRatio;
       varying vec3 starColor;
+      varying float energy;
       void main() {
         starColor = color;
         vec4 clip = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.);
         gl_Position = clip.xyww;
-        gl_PointSize = starSize * pixelRatio;
+        float pixels = starSize * pixelRatio;
+        #ifdef STAR_HALO
+          gl_PointSize = pixels * 3.;
+        #else
+          // Keep the core sampled between pixel centers during a pan.
+          float diameter = 1.7 * pixels;
+          gl_PointSize = max(3.8, diameter);
+          float ratio = diameter / gl_PointSize;
+          energy = ratio * ratio;
+        #endif
       }`,
     fragmentShader: `
       uniform float presence, exposure;
       varying vec3 starColor;
+      varying float energy;
       void main() {
-        float radius = length(gl_PointCoord - .5);
-        float edge = max(fwidth(radius), .08);
-        float coverage = 1. - smoothstep(.33 - edge, .33 + edge, radius);
+        vec2 p = gl_PointCoord - .5;
+        float coverage = max(0., exp(-20. * dot(p, p)) - exp(-5.)) * energy;
         float bright = clamp(max(starColor.r, max(starColor.g, starColor.b)) * .2, 0., 1.);
         float response = mix(exposure * exposure, sqrt(exposure), bright);
         gl_FragColor = vec4(starColor * response, coverage * presence);
@@ -191,10 +201,7 @@ export function createCelestialSky(renderer: THREE.WebGLRenderer) {
   // It supplies a distinct luminous layer without filtering planets or sky.
   const haloMaterial = starMaterial.clone();
   haloMaterial.uniforms = starMaterial.uniforms;
-  haloMaterial.vertexShader = starMaterial.vertexShader.replace(
-    'starSize * pixelRatio',
-    'starSize * pixelRatio * 3.',
-  );
+  haloMaterial.defines = { STAR_HALO: 1 };
   haloMaterial.fragmentShader = `
     uniform float presence, exposure;
     varying vec3 starColor;
