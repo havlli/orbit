@@ -635,6 +635,7 @@ function SolarScene(props: Props) {
             limb: { value: profile.limb },
             wrap: { value: profile.wrap },
             hasRings: { value: b.id === 'saturn' ? 1 : 0 },
+            haze: { value: b.id === 'titan' ? 1 : 0 },
             ringMap: { value: textureCache.get('/textures/rings.png') },
             ringNormal: {
               value: new THREE.Vector3(0, 1, 0).applyQuaternion(
@@ -695,6 +696,7 @@ function SolarScene(props: Props) {
             vertexShader: bodyVertex,
             fragmentShader: atmosphereFragment,
             uniforms: {
+              haze: { value: b.id === 'titan' ? 1 : 0 },
               sunPosition: { value: sunPosition },
               strength: {
                 value:
@@ -759,6 +761,7 @@ function SolarScene(props: Props) {
             uniforms: {
               map: { value: textureCache.get('/textures/rings.png') },
               mapped: { value: b.id === 'saturn' ? 1 : 0 },
+              sunPosition: { value: sunPosition },
               sun: {
                 value: center
                   .clone()

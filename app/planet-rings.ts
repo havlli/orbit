@@ -29,7 +29,7 @@ const uranusProfile = uranusRingBands
 export const ringFragment = `
   uniform sampler2D map;
   uniform float mapped, planetRadius, flattening, innerRadius, outerRadius;
-  uniform vec3 sun;
+  uniform vec3 sun, sunPosition;
   varying vec3 vLocal, vWorld, vNormal;
   float uranusBand(float radiusRatio, float centre, float width, float pixel) {
     // Six times the representative full width, with a filtered pixel minimum.
@@ -62,9 +62,11 @@ export const ringFragment = `
     float muSun = max(abs(sun.y), .06);
     float depth = -log(max(1. - source.a, .001));
     float opacity = 1. - exp(-depth * .65 / muView);
-    float reflected = .32 + .88 * sqrt(muSun);
+    // Preserve contrast between translucent gaps and sunlit dense bands.
+    float phase = clamp(dot(view, normalize(sunPosition - vWorld)), -1., 1.);
+    float reflected = (.39 + .98 * sqrt(muSun)) * (.88 + .25 * smoothstep(.1,1.8,depth));
     // Dense rings darken on the unlit face; thinner regions transmit light.
-    float transmitted = .10 + .94 * exp(-depth / muSun);
+    float transmitted = .11 + (.86 + .58*pow(.5-.5*phase, 4.)) * exp(-depth / muSun);
     float illumination = facing * sun.y >= 0. ? reflected : transmitted;
 
     // Intersect the Sun ray with the same oblate shape as the planet mesh.
@@ -73,7 +75,7 @@ export const ringFragment = `
     vec3 ray = sun / shape;
     float a = dot(ray, ray), b = dot(p, ray);
     float discriminant = b*b - a*(dot(p,p)-1.);
-    float edge = max(fwidth(discriminant), .0001);
+    float edge = max(fwidth(discriminant), .0015 * max(1.,length(p)));
     float occluded = (1. - step(0., b)) * smoothstep(-edge, edge, discriminant);
     float shadow = mix(1., .055, occluded);
     gl_FragColor = vec4(source.rgb * illumination * shadow, opacity);
