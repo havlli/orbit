@@ -400,17 +400,25 @@ test('the opening record starts beside scene assets, shares pending work and ret
     const loading = exerciseSceneFunctions(
       `const live = { current: { request: { missionIndex: 0 } } };
        const loadEphemeris = state.loadEphemeris;
-       const bodies = state.bodies, tex = state.loadTexture;
+       const bodyById = Object.fromEntries(state.bodies.map(body => [body.id, body]));
+       const tex = state.loadTexture, setLoadProgress = () => {};
+       let loaded = 0;
        const disposed = false;`,
       [
         ['    const openingMissionIndex =', '    renderer.setPixelRatio('],
-        ['    const textureCache =', '    const seeded ='],
+        ['    const textureCache =', '    const worldTextures ='],
       ],
       'return load;',
       state,
     );
     assert.equal(order[0], '/ephemeris/sputnik.json');
     assert.ok(order.some((url) => url.startsWith('/textures/')));
+    assert.deepEqual(order.slice(1), [
+      '/textures/solar/earth-day-2k.jpg',
+      '/textures/solar/earth-night-2k.jpg',
+      '/textures/solar/earth-clouds-2k.jpg',
+      '/textures/rings.png',
+    ]);
     assert.equal(loadEphemeris(0), state.opening);
     assert.equal(requests.length, 1, 'entry shares the pending opening fetch');
     requests[0].resolve({ ok: false });
