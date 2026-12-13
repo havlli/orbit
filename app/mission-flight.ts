@@ -11,6 +11,7 @@ import { createRouteCoverage } from './route-coverage';
 import { PathPresentation } from './path-presentation';
 import {
   MissionPlayback,
+  pursuitAzimuth,
   discoveryCamera,
   tableauCamera,
   outroCamera,
@@ -41,6 +42,17 @@ export interface MissionFrame {
   chapterComplete: boolean;
   closingProgress: number;
 }
+
+// Keep the low limb above the timeline during the closest flybys.
+function pursuitFraming(body: BodyId, mobile: boolean) {
+  if (body === 'saturn') return 9.5;
+  if (mobile) return 4.8;
+  if (body === 'mercury') return 8.6;
+  if (body === 'neptune') return 7.1;
+  if (body === 'venus') return 8.6;
+  return 4.8;
+}
+
 const vector = (state: number[], offset = 1) =>
   new THREE.Vector3(
     state[offset],
@@ -230,7 +242,7 @@ export class MissionFlight {
         // See cloud bands across the disk and rings as an ellipse, using the
         // real pole. The body's orientation is never tilted for the camera.
         const opening = Math.sin(
-          THREE.MathUtils.degToRad(body === 'saturn' ? 24 : 30),
+          THREE.MathUtils.degToRad(body === 'saturn' ? 22 : 30),
         );
         // Saturn's dense rings obscure their structure from the unlit side.
         // Choose the Sun-facing hemisphere for this editorial camera, keeping
@@ -246,6 +258,12 @@ export class MissionFlight {
           .addScaledVector(pole, height);
       }
     }
+    const azimuth = pursuitAzimuth[this.data.id];
+    if (azimuth)
+      direction.applyAxisAngle(
+        this.poleFor(body),
+        THREE.MathUtils.degToRad(azimuth),
+      );
     this.cameraDirections.set(body, direction);
     return direction.clone();
   }
@@ -291,11 +309,17 @@ export class MissionFlight {
     const sun = this.bodyPositions.get('sun')!;
     const cameraCenter = center.clone();
     let cameraRadius = radius;
+    let framing = pursuitFraming(focus, mobile);
     const cameraSide = this.directionFor(focus);
     if (this.data.events.length > 1) {
       const first = this.data.events[0].body;
       const last = this.data.events.at(-1)!.body;
       const blend = THREE.MathUtils.smoothstep(progress, 0.4, 0.6);
+      framing = THREE.MathUtils.lerp(
+        pursuitFraming(first, mobile),
+        pursuitFraming(last, mobile),
+        blend,
+      );
       cameraCenter.lerpVectors(
         this.bodyPositions.get(first)!,
         this.bodyPositions.get(last)!,
@@ -325,10 +349,13 @@ export class MissionFlight {
     const look = craftState
       ? cameraCenter.clone().multiplyScalar(0.46)
       : cameraCenter.clone();
-    const extent = Math.max(
-      cameraRadius * (focus === 'saturn' ? 9.5 : 4.8),
-      cameraCenter.length() * 2.7,
-    );
+    const globe = cameraRadius * framing;
+    const separation = cameraCenter.length() * 2.7;
+    // A soft maximum joins the two distance laws with matching velocities.
+    // Outside this band, both original distance constraints hold exactly.
+    const band = Math.max(1e-12, globe * 0.26);
+    const blend = Math.max(0, band - Math.abs(globe - separation));
+    const extent = Math.max(globe, separation) + (blend * blend) / (4 * band);
     const distance = extent * (mobile ? 1.65 : 1);
     const position = look.clone().addScaledVector(cameraSide, distance);
     if (position.distanceTo(center) < radius * 1.2)
@@ -363,6 +390,7 @@ export class MissionFlight {
         discovery,
         mobile,
         this.poleFor(discovery.body),
+        this.data.id,
       );
       if (discovery.subject !== 'probe')
         this.craft.scale.multiplyScalar(1 - discovery.amount * 0.75);

@@ -7,10 +7,12 @@ import { createCelestialSky } from './celestial-sky';
 import { SkyExposure, type SkyLightBody } from './sky-exposure';
 import { SpacecraftLighting } from './spacecraft-lighting';
 import { createSpacecraftPreparation } from './spacecraft-preparation';
-import { loadSceneTexture } from './scene-texture';
+import { loadSceneTexture, uploadSceneTexture } from './scene-texture';
+import { WorldTextures } from './world-textures';
 import { type ReadingArea } from './path-presentation';
 import { PathVisibility } from './path-visibility';
 import { PointerGesture } from './pointer-gesture';
+import { AtlasCoast } from './atlas-coast';
 import type { ScenePreparation } from './expedition-welcome';
 import {
   WelcomeCamera,
@@ -34,10 +36,11 @@ import {
 import { PlanetDetail, cloudDetailSurface } from './planet-detail';
 import { SharedBodySpheres } from './body-spheres';
 import { ringFragment } from './planet-rings';
-import { createCometMaterial } from './comet-material';
+import { createCometTail } from './comet-material';
 import {
   bodyVertex,
   bodyFragment,
+  solarHaloFragment,
   atmosphereFragment,
   surfaceProfile,
 } from './planet-shading';
@@ -60,7 +63,10 @@ import {
   preloadSpacecraftModel,
   disposeSpacecraft,
 } from './spacecraft';
-import type { DiscoveryBeat } from './mission-cinematography';
+import {
+  missionVerticalFraming,
+  type DiscoveryBeat,
+} from './mission-cinematography';
 import {
   ExpeditionFlight,
   easeFlight,
@@ -102,6 +108,7 @@ export interface FlightTelemetry {
   transitionProgress?: number;
   transitionClock?: boolean;
   chapterTransfer?: boolean;
+  decadeJump?: boolean;
   discovery?: DiscoveryBeat;
   chapterComplete?: boolean;
   closingProgress?: number;
@@ -132,7 +139,6 @@ interface Props {
 }
 
 const glowVertex = `varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
-const glowFragment = `varying vec2 vUv;void main(){float r=length(vUv-.5)*2.;float a=pow(max(0.,1.-r),3.)*.45;gl_FragColor=vec4(1.,.31,.06,a);}`;
 const smooth = (x: number) => x * x * x * (x * (x * 6 - 15) + 10);
 
 function SolarScene(props: Props) {
@@ -204,7 +210,6 @@ function SolarScene(props: Props) {
     const bodyMeshes = new Map<BodyId, THREE.Mesh>();
     const bodyGroups = new Map<BodyId, THREE.Group>();
     const spins: THREE.Object3D[] = [];
-    const materials: THREE.ShaderMaterial[] = [];
     const atmospheres: THREE.Mesh[] = [];
     const sunPosition = new THREE.Vector3();
     const atlasPositions = new Map<Destination, THREE.Vector3>();
@@ -214,9 +219,7 @@ function SolarScene(props: Props) {
     scene.add(orbitGroup);
     const atlasOrbits: THREE.Line[] = [];
     const atlasOrbitMaterials = new Map<THREE.LineBasicMaterial, number>();
-    let atlasCometTail:
-      | THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>
-      | undefined;
+    let atlasCometTail: ReturnType<typeof createCometTail> | undefined;
     let mission: MissionFlight | null = null;
     let expedition: ExpeditionFlight | null = null;
     let departingMission: MissionFlight | null = null;
@@ -240,6 +243,9 @@ function SolarScene(props: Props) {
     let manualMission = false;
     let manualPauseSeen = false;
     let missionLoading = false;
+    let firstPortraitFrame: number | undefined;
+    let openingMapsStarted = false;
+    let openingJourneyPending = false;
     let loadSerial = 0;
     let pendingSeek: number | undefined;
     let width = 1,
@@ -258,6 +264,7 @@ function SolarScene(props: Props) {
       userZoom = 1,
       orbitDrift = 0;
     const automaticOrbit = new AtlasAutoOrbit();
+    const coast = new AtlasCoast();
     let automaticView: AtlasOrbitViewport | undefined;
     let lastSerial = -1;
     let flight: {
@@ -384,26 +391,30 @@ function SolarScene(props: Props) {
     };
     canvas.addEventListener('webglcontextlost', contextLost);
     let loaded = 0;
-    const tex = async (url: string, srgb = true) => {
+    const tex = async (url: string, staged = false) => {
       const t = await loadSceneTexture(url);
-      if (disposed) {
+      if (disposed || failed) {
         t.dispose();
         throw new Error('Disposed');
       }
-      textures.push(t);
-      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      if (!url.includes('clouds')) t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-      renderer.initTexture(t);
-      setLoadProgress(Math.round((++loaded / textureUrls.length) * 100));
+      try {
+        if (staged) {
+          const current = () => !disposed && !failed;
+          if (!(await uploadSceneTexture(renderer, t, current)) || !current())
+            throw new Error('Disposed');
+        } else renderer.initTexture(t);
+      } catch (error) {
+        t.dispose();
+        throw error;
+      }
+      textures.push(t);
       return t;
     };
     const textureCache = new Map<string, THREE.Texture>();
     const textureUrls = [
-      ...new Set(
-        bodies
-          .filter((b) => b.texture)
-          .map((b) => '/textures/solar/' + b.texture),
-      ),
+      '/textures/solar/' + bodyById.earth.texture,
       '/textures/solar/earth-night-2k.jpg',
       '/textures/solar/earth-clouds-2k.jpg',
       '/textures/rings.png',
@@ -411,14 +422,26 @@ function SolarScene(props: Props) {
     const load = Promise.all(
       textureUrls.map(async (url) => {
         try {
-          const texture = await tex(url, !url.includes('clouds'));
+          const texture = await tex(url);
           textureCache.set(url, texture);
+          setLoadProgress(Math.round((++loaded / textureUrls.length) * 90));
         } catch (e) {
           if (disposed) throw e;
           console.warn('A planetary texture could not be loaded.', url);
         }
       }),
     );
+    const worldTextures = new WorldTextures(bodies, async (id, url) => {
+      const texture = await tex(url, true);
+      if (disposed || failed) return;
+      const surface = bodyMeshes.get(id)?.material as THREE.ShaderMaterial;
+      const { map, detailMap, hasMap } = surface.uniforms;
+      // A high-resolution layer may already have arrived during a rapid jump.
+      if (detailMap.value === map.value) detailMap.value = texture;
+      map.value = texture;
+      hasMap.value = 1;
+    });
+    resources.push(worldTextures);
 
     const seeded = (() => {
       let s = 73;
@@ -568,6 +591,9 @@ function SolarScene(props: Props) {
     resources.push(moonMarkers);
     function buildBodies() {
       const spheres = new SharedBodySpheres();
+      const nightMap = textureCache.get('/textures/solar/earth-night-2k.jpg');
+      const cloudMap = textureCache.get('/textures/solar/earth-clouds-2k.jpg');
+      const ringMap = textureCache.get('/textures/rings.png');
       resources.push(spheres);
       for (const b of bodies) {
         const local = new THREE.Vector3(
@@ -600,7 +626,7 @@ function SolarScene(props: Props) {
         group.add(tilt);
         const geometry =
           b.id === 'comet'
-            ? new THREE.IcosahedronGeometry(b.radius, 2)
+            ? new THREE.IcosahedronGeometry(b.radius, 24)
             : spheres.geometry;
         if (b.id === 'comet') {
           if (b.shape) geometry.scale(...b.shape);
@@ -611,9 +637,18 @@ function SolarScene(props: Props) {
             const x = vertices.getX(i),
               y = vertices.getY(i),
               z = vertices.getZ(i);
+            const waist =
+              1 - 0.31 * Math.exp(-((x / b.radius - 0.23) ** 2) * 13);
             const relief =
-              1 + 0.11 * Math.sin(x * 47 + y * 29) * Math.sin(z * 53 - y * 31);
-            vertices.setXYZ(i, x * relief, y * relief, z * relief);
+              1 +
+              0.08 * Math.sin(x * 17 + y * 9) * Math.sin(z * 23 - y * 11) +
+              0.018 * Math.sin(x * 71 - z * 39) * Math.sin(z * 83 + y * 67);
+            vertices.setXYZ(
+              i,
+              x * relief,
+              y * relief * waist + x * 0.22,
+              z * relief * waist,
+            );
           }
           geometry.scale(1.7, 0.72, 1);
           geometry.computeVertexNormals();
@@ -634,19 +669,20 @@ function SolarScene(props: Props) {
             lightGain: { value: profile.lightGain },
             limb: { value: profile.limb },
             wrap: { value: profile.wrap },
-            hasRings: { value: b.id === 'saturn' ? 1 : 0 },
-            ringMap: { value: textureCache.get('/textures/rings.png') },
+            hasRings: { value: b.id === 'saturn' && ringMap ? 1 : 0 },
+            haze: { value: b.id === 'titan' ? 1 : 0 },
+            ringMap: { value: ringMap ?? null },
             ringNormal: {
               value: new THREE.Vector3(0, 1, 0).applyQuaternion(
                 tilt.quaternion,
               ),
             },
             bodyRadius: { value: b.radius },
-            nightMap: {
-              value:
-                textureCache.get('/textures/solar/earth-night-2k.jpg') ?? null,
-            },
-            hasNight: { value: b.id === 'earth' ? 1 : 0 },
+            isEarth: { value: b.id === 'earth' ? 1 : 0 },
+            nightMap: { value: nightMap ?? null },
+            hasNight: { value: nightMap ? 1 : 0 },
+            cloudMap: { value: cloudMap ?? null },
+            hasClouds: { value: cloudMap ? 1 : 0 },
             hasMap: { value: map ? 1 : 0 },
             textureWest: { value: b.textureWest ? 1 : 0 },
             tint: {
@@ -655,7 +691,6 @@ function SolarScene(props: Props) {
             center: { value: group.position },
             sunPosition: { value: sunPosition },
             isSun: { value: b.id === 'sun' ? 1 : 0 },
-            time: { value: 0 },
           },
         });
         const mesh =
@@ -666,7 +701,6 @@ function SolarScene(props: Props) {
         tilt.add(mesh);
         bodyMeshes.set(b.id, mesh);
         spins.push(mesh);
-        materials.push(material);
         details.register(b.id, material, group, b.radius);
         resources.push(material);
         if (b.orbit && !b.parent && b.id !== 'comet') makeOrbit(b.orbit);
@@ -695,6 +729,7 @@ function SolarScene(props: Props) {
             vertexShader: bodyVertex,
             fragmentShader: atmosphereFragment,
             uniforms: {
+              haze: { value: b.id === 'titan' ? 1 : 0 },
               sunPosition: { value: sunPosition },
               strength: {
                 value:
@@ -717,31 +752,26 @@ function SolarScene(props: Props) {
           atmospheres.push(at);
           resources.push(am);
         }
-        if (b.id === 'earth') {
-          const cloudMap = textureCache.get(
-            '/textures/solar/earth-clouds-2k.jpg',
+        if (b.id === 'earth' && cloudMap) {
+          const cm = new THREE.MeshPhongMaterial({
+            color: 0xffffff,
+            alphaMap: cloudMap,
+            transparent: true,
+            opacity: 0.42,
+            depthWrite: false,
+          });
+          details.register(
+            'earth-clouds',
+            cloudDetailSurface(cm),
+            group,
+            b.radius * 1.012,
           );
-          if (cloudMap) {
-            const cm = new THREE.MeshPhongMaterial({
-              color: 0xffffff,
-              alphaMap: cloudMap,
-              transparent: true,
-              opacity: 0.42,
-              depthWrite: false,
-            });
-            details.register(
-              'earth-clouds',
-              cloudDetailSurface(cm),
-              group,
-              b.radius * 1.012,
-            );
-            const cloud = spheres.create(b, cm, 'clouds');
-            tilt.add(cloud);
-            spins.push(cloud);
-            resources.push(cm);
-          }
+          const cloud = spheres.create(b, cm, 'clouds');
+          tilt.add(cloud);
+          spins.push(cloud);
+          resources.push(cm);
         }
-        if (b.id === 'saturn' || b.id === 'uranus') {
+        if ((b.id === 'saturn' && ringMap) || b.id === 'uranus') {
           const inner = b.radius * (b.id === 'saturn' ? 1.14 : 1.65),
             outer = b.radius * (b.id === 'saturn' ? 2.31 : 2.05);
           const rg = new THREE.RingGeometry(inner, outer, 512, 1);
@@ -757,8 +787,9 @@ function SolarScene(props: Props) {
             vertexShader: bodyVertex,
             fragmentShader: ringFragment,
             uniforms: {
-              map: { value: textureCache.get('/textures/rings.png') },
+              map: { value: ringMap ?? null },
               mapped: { value: b.id === 'saturn' ? 1 : 0 },
+              sunPosition: { value: sunPosition },
               sun: {
                 value: center
                   .clone()
@@ -784,10 +815,10 @@ function SolarScene(props: Props) {
           resources.push(rg, rm);
         }
         if (b.id === 'sun') {
-          const gg = new THREE.PlaneGeometry(45, 45);
+          const gg = new THREE.PlaneGeometry(b.radius * 8, b.radius * 8);
           const gm = new THREE.ShaderMaterial({
             vertexShader: glowVertex,
-            fragmentShader: glowFragment,
+            fragmentShader: solarHaloFragment,
             transparent: true,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
@@ -796,46 +827,14 @@ function SolarScene(props: Props) {
           halo.name = 'sun-halo';
           group.add(halo);
           resources.push(gg, gm);
-          const cg = new THREE.SphereGeometry(b.radius * 1.045, 80, 64);
-          const cm = new THREE.ShaderMaterial({
-            vertexShader: bodyVertex,
-            fragmentShader:
-              // Fade at both sides of the shell: a bright geometric silhouette
-              // reads as an orange hoop once full-scene bloom is removed.
-              'varying vec3 vWorld;varying vec3 vNormal;void main(){float facing=abs(dot(normalize(vNormal),normalize(cameraPosition-vWorld)));float rim=smoothstep(0.,.3,facing)*(1.-smoothstep(.3,.55,facing));gl_FragColor=vec4(2.,.5,.06,rim*.26);}',
-            transparent: true,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-          });
-          group.add(new THREE.Mesh(cg, cm));
-          resources.push(cg, cm);
         }
         if (b.id === 'comet') {
-          const tailGeo = new THREE.BufferGeometry();
-          const pts = new Float32Array(2200 * 3);
-          const cols = new Float32Array(2200 * 3);
-          const away = center.clone().normalize();
-          const cross = new THREE.Vector3(-away.z, 0, away.x);
-          for (let i = 0; i < 2200; i++) {
-            const t = seeded(),
-              r = seeded() * (0.2 + t * 2),
-              a = seeded() * Math.PI * 2;
-            const v = away
-              .clone()
-              .multiplyScalar(t * 22)
-              .addScaledVector(cross, Math.cos(a) * r + t * t * 3);
-            v.y += Math.sin(a) * r;
-            pts.set(v.toArray(), i * 3);
-            cols.set([0.3 * (1 - t), 0.6 * (1 - t), 0.8 * (1 - t)], i * 3);
-          }
-          tailGeo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
-          tailGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-          const tm = createCometMaterial();
-          const tail = new THREE.Points(tailGeo, tm);
-          atlasCometTail = tail;
-          tail.name = 'atlas-comet-tail';
-          group.add(tail);
-          resources.push(tailGeo, tm);
+          atlasCometTail = createCometTail(center, seeded);
+          group.add(atlasCometTail.tail);
+          resources.push(
+            atlasCometTail.tail.geometry,
+            atlasCometTail.tail.material,
+          );
         }
       }
     }
@@ -1123,7 +1122,8 @@ function SolarScene(props: Props) {
         to: THREE.MathUtils.clamp(progress, 0, 1),
         cameraOffset: camera.position.clone().sub(frame.position),
         lookOffset: look.clone().sub(frame.look),
-        verticalOffset: cameraFraming.vertical - 0.2,
+        verticalOffset:
+          cameraFraming.vertical - missionVerticalFraming(frame, mobile),
       };
       manualMission = false;
       userZoom = 1;
@@ -1146,9 +1146,19 @@ function SolarScene(props: Props) {
         framing: { ...cameraFraming },
       };
     }
+    function prepareNextChapter(index: number) {
+      void loadTimelapse().catch(() => {});
+      const next = index + 1;
+      if (next < milestones.length) {
+        void loadEphemeris(next).catch(() => {});
+        preloadSpacecraftModel(milestones[next].mission);
+      }
+    }
+
     async function beginFlight(req: FlightRequest, instant = false) {
       if (!positions.size) return;
       automaticOrbit.reset();
+      coast.reset();
       const selected =
         req.destination === 'overview' ? undefined : bodyById[req.destination];
       automaticView =
@@ -1164,6 +1174,7 @@ function SolarScene(props: Props) {
             ? { width, height, subject: selected, minimumRingAperture: 0.55 }
             : undefined;
       const ticket = ++loadSerial;
+      openingJourneyPending = false;
       manualMission = false;
       pendingSeek = undefined;
       seekMotion = null;
@@ -1186,12 +1197,19 @@ function SolarScene(props: Props) {
           live.current.onTelemetry(telemetry);
           try {
             // Keep the outgoing composition intact until both records are ready.
+            const opening = instant && req.missionIndex === 0;
             const [data, overview, spacecraft] = await Promise.all([
               loadEphemeris(req.missionIndex),
               historicalView && historicalView.atlasBlend !== 1 && !instant
                 ? loadTimelapse()
                 : Promise.resolve(null),
               loadSpacecraftModel(milestone.mission),
+              opening
+                ? undefined
+                : worldTextures.prepare(
+                    milestone.body,
+                    milestone.body === 'sun' ? 'venus' : selected?.parent,
+                  ),
             ]);
             if (disposed || ticket !== loadSerial) {
               disposeSpacecraft(spacecraft);
@@ -1237,8 +1255,7 @@ function SolarScene(props: Props) {
               atlasBlend: 0,
               framing: {
                 horizontal: 0.12,
-                vertical:
-                  0.2 + (mobile ? (frame.discovery?.amount ?? 0) * 0.2 : 0),
+                vertical: missionVerticalFraming(frame, mobile),
               },
             };
             const departure =
@@ -1254,13 +1271,9 @@ function SolarScene(props: Props) {
               mission.group.visible = true;
             }
             missionLoading = false;
-            // The next chapter needs no network round trip for the wide time-lapse.
-            void loadTimelapse().catch(() => {});
-            const nextIndex = req.missionIndex + 1;
-            if (nextIndex < milestones.length) {
-              void loadEphemeris(nextIndex).catch(() => {});
-              preloadSpacecraftModel(milestones[nextIndex].mission);
-            }
+            // Atlas visitors never need the historical transfer data.
+            if (opening) openingJourneyPending = true;
+            else prepareNextChapter(req.missionIndex);
           } catch {
             if (disposed || ticket !== loadSerial) return;
             missionLoading = false;
@@ -1275,6 +1288,9 @@ function SolarScene(props: Props) {
           return;
         }
       }
+      missionLoading = true;
+      await worldTextures.prepare(req.destination, selected?.parent);
+      if (disposed || failed || ticket !== loadSerial) return;
       const outgoingView = historicalView;
       expedition = null;
       markers.visible = false;
@@ -1410,6 +1426,7 @@ function SolarScene(props: Props) {
       }
     }
     const down = (e: PointerEvent) => {
+      coast.reset(e.timeStamp);
       gesture.start(e.pointerId, e.clientX, e.clientY);
       dragging = true;
       canvas.setPointerCapture(e.pointerId);
@@ -1420,8 +1437,16 @@ function SolarScene(props: Props) {
       if (!motion || expedition || missionLoading) return;
       if (motion.interacting) interact();
       if (motion.pinchScale !== undefined) {
+        coast.reset(e.timeStamp);
         userZoom = THREE.MathUtils.clamp(userZoom * motion.pinchScale, 0.5, 8);
       } else {
+        if (
+          !mission &&
+          motion.interacting &&
+          live.current.motion &&
+          !reduced.matches
+        )
+          coast.track(motion.dx, motion.dy, e.timeStamp);
         yaw -= motion.dx * 0.004;
         pitch = THREE.MathUtils.clamp(pitch + motion.dy * 0.004, -1.3, 1.3);
       }
@@ -1431,6 +1456,8 @@ function SolarScene(props: Props) {
     const up = (e: PointerEvent) => {
       const click = gesture.end(e.pointerId, e.clientX, e.clientY);
       dragging = gesture.active;
+      if (!dragging && !click && !mission && !expedition && !missionLoading)
+        coast.release(e.timeStamp);
       if (click && !flight && !expedition && !missionLoading) {
         const rect = canvas.getBoundingClientRect();
         pointer.set(
@@ -1446,11 +1473,13 @@ function SolarScene(props: Props) {
       }
     };
     const cancel = (e: PointerEvent) => {
+      coast.reset();
       gesture.cancel(e.pointerId);
       dragging = gesture.active;
     };
     const zoomBy = (amount: number) => {
       if (expedition || missionLoading) return;
+      coast.reset();
       interact();
       userZoom = THREE.MathUtils.clamp(
         userZoom * Math.exp(-amount * 0.18),
@@ -1477,6 +1506,7 @@ function SolarScene(props: Props) {
       )
         return;
       e.preventDefault();
+      coast.reset();
       interact();
       if (e.key === 'ArrowLeft') yaw -= 0.12;
       if (e.key === 'ArrowRight') yaw += 0.12;
@@ -1527,10 +1557,25 @@ function SolarScene(props: Props) {
         !!mission && !missionLoading && mission.data.id === 'sputnik',
       );
       const precedingView = historicalView;
-      if (p.motion && !reduced.matches) elapsed += dt;
+      if (p.motion && !p.flightPaused && !reduced.matches && !historical)
+        elapsed += dt;
       if (p.request.serial !== lastSerial) {
         lastSerial = p.request.serial;
         void beginFlight(p.request, p.request.entrance || lastSerial === 0);
+      }
+      // Stagger the large uploads through the portrait fade. An explicit
+      // choice always takes priority, including during initial loading.
+      firstPortraitFrame ??= now;
+      const portraitAge = now - firstPortraitFrame;
+      const opening = p.introActive && !p.introLeaving;
+      if (openingJourneyPending && !opening) {
+        openingJourneyPending = false;
+        prepareNextChapter(0);
+      }
+      if (!openingMapsStarted && (!opening || portraitAge >= 650)) {
+        openingMapsStarted = true;
+        if (p.request.missionIndex === 0)
+          void worldTextures.prepare('moon', 'sun');
       }
       pathPresence = pathVisibility.update(
         p.paths && !flight && !expedition && !seekMotion && !missionLoading,
@@ -1565,8 +1610,7 @@ function SolarScene(props: Props) {
             atlasBlend: 0,
             framing: {
               horizontal: 0.12,
-              vertical:
-                0.2 + (mobile ? (acquisition.discovery?.amount ?? 0) * 0.2 : 0),
+              vertical: missionVerticalFraming(acquisition, mobile),
             },
           });
         }
@@ -1620,6 +1664,9 @@ function SolarScene(props: Props) {
           transitionProgress: frame.progress,
           transitionClock: !!expedition.data,
           chapterTransfer: true,
+          decadeJump:
+            Math.abs(expedition.to.et - expedition.from.et) >=
+            10 * 365.25 * 86400,
           discovery: incoming?.discovery,
           missionPhase: incoming?.phase,
           focus: incoming?.focus ?? expedition.to.focus,
@@ -1686,7 +1733,7 @@ function SolarScene(props: Props) {
         if (!manualMission)
           cameraFraming = {
             horizontal: 0.12,
-            vertical: 0.2 + (mobile ? (frame.discovery?.amount ?? 0) * 0.2 : 0),
+            vertical: missionVerticalFraming(frame, mobile),
           };
         mission.group.position.set(0, 0, 0);
         mission.group.visible = true;
@@ -1844,7 +1891,12 @@ function SolarScene(props: Props) {
           telemetry.phase = 'orbit';
         }
       } else if (!missionLoading && !telemetry.ephemerisError) {
-        if (p.motion && !dragging && !reduced.matches) {
+        if (reduced.matches || !p.motion) coast.reset();
+        const release = dragging ? undefined : coast.advance(dt);
+        if (release) {
+          yaw += release.yaw;
+          pitch = THREE.MathUtils.clamp(pitch + release.pitch, -1.3, 1.3);
+        } else if (p.motion && !dragging && !reduced.matches) {
           const body = bodyById[currentDestination as BodyId];
           if (body && (body.parent || automaticView)) {
             orbitDrift =
@@ -1870,7 +1922,9 @@ function SolarScene(props: Props) {
           .add(look);
         camera.position.lerp(
           desired,
-          reduced.matches ? 1 : 1 - Math.exp(-dt * 6),
+          reduced.matches || dragging
+            ? 1
+            : 1 - Math.exp(-dt * (release ? 18 : 8)),
         );
         telemetry = {
           phase: 'orbit',
@@ -1984,9 +2038,8 @@ function SolarScene(props: Props) {
       for (const mesh of spins)
         if (!historical && p.motion && !reduced.matches)
           mesh.rotation.y += dt * 0.017;
-      for (const mat of materials) mat.uniforms.time.value = elapsed;
       const halo = bodyGroups.get('sun')?.getObjectByName('sun-halo');
-      if (halo) halo.quaternion.copy(camera.quaternion);
+      if (halo) halo.lookAt(camera.position);
       sky.update(
         dt,
         reduced.matches,
@@ -1997,16 +2050,18 @@ function SolarScene(props: Props) {
           dt,
           reduced.matches,
         ),
+        !opening || portraitAge >= 1200,
       );
-      details.update(
-        (historical
-          ? (telemetry.discovery?.body ?? telemetry.focus)
-          : undefined) ?? p.request.destination,
-        dt,
-        reduced.matches,
-        p.request.destination,
-        { camera, height },
-      );
+      if (!opening || portraitAge >= 350)
+        details.update(
+          (historical
+            ? (telemetry.discovery?.body ?? telemetry.focus)
+            : undefined) ?? p.request.destination,
+          dt,
+          reduced.matches,
+          p.request.destination,
+          { camera, height },
+        );
       const saturn = bodyMeshes.get('saturn');
       if (saturn) {
         const group = bodyGroups.get('saturn')!;
@@ -2027,8 +2082,9 @@ function SolarScene(props: Props) {
       for (const [material, opacity] of atlasOrbitMaterials)
         material.opacity = opacity * atlasPathPresence;
       if (atlasCometTail) {
-        atlasCometTail.visible = atlasIllustration > 0.001;
-        atlasCometTail.material.opacity = 0.7 * atlasIllustration;
+        atlasCometTail.tail.visible = atlasIllustration > 0.001;
+        atlasCometTail.tail.material.opacity = 0.7 * atlasIllustration;
+        atlasCometTail.time.value = elapsed;
       }
       // The band remains across every destination and follows the layout.
       // Only the undated individual rocks leave before historical time moves.
@@ -2095,9 +2151,11 @@ function SolarScene(props: Props) {
           : departingMission?.group.visible && departingMission.craft.visible
             ? departingMission.craft
             : undefined;
-      pointLight.intensity = spacecraftLighting.update(litCraft, sunPosition)
-        ? 0
-        : 1.6;
+      const hasCraft = spacecraftLighting.update(litCraft, sunPosition);
+      pointLight.intensity = hasCraft ? 0 : 1.6;
+      // Retain a little reflected light on backlit panels and insulation.
+      // The directional light still supplies all direct light and shadows.
+      ambientLight.intensity = hasCraft ? 0.32 : 0.1;
       composer.render();
       if (failed) return;
       if (now - lastReport > (expedition ? 60 : 120)) {

@@ -43,10 +43,12 @@ export const smallBodies: Body[] = [
       'The inner of Mars’s two small moons circles close to the planet. Its elongated outline is shown using measured ellipsoid proportions.',
     feature: 'See the Mars system',
     featureText:
-      'Pull back to place Phobos beside Mars. Atlas sizes and spacing are illustrative; mission playback uses recorded positions and physical dimensions.',
+      'Phobos circles Mars in less than eight hours. In the time Deimos completes one orbit, Phobos makes almost four.',
     featureView: 'parent',
     source: 'https://science.nasa.gov/mars/moons/facts/',
-    mapNote: 'Untextured ellipsoid · surface detail is not mapped.',
+    mapNote: 'Mars Express and Viking mosaic · dark gaps retained.',
+    texture: 'phobos-1k.jpg',
+    textureWest: false,
   },
   {
     id: 'deimos',
@@ -66,7 +68,7 @@ export const smallBodies: Body[] = [
       'Deimos is the smaller, outer companion of Mars. Both Martian moons keep the same face toward their planet.',
     feature: 'See the Mars system',
     featureText:
-      'Pull back to place Deimos beside Mars. Atlas sizes and spacing are illustrative; mission playback uses recorded positions and physical dimensions.',
+      'Deimos takes about 30 hours to circle Mars. Its smaller, closer neighbor Phobos completes the trip in less than eight.',
     featureView: 'parent',
     source: 'https://science.nasa.gov/mars/moons/facts/',
     mapNote: 'Untextured ellipsoid · surface detail is not mapped.',
@@ -89,7 +91,7 @@ export const smallBodies: Body[] = [
       'Io is the innermost Galilean moon. Its volcanic surface records the intense tidal heating of the Jupiter system.',
     feature: 'See the Jupiter system',
     featureText:
-      'Pull back to place Io beside Jupiter. Atlas sizes and spacing are illustrative; mission playback uses recorded positions and physical dimensions.',
+      'Compare the two inner Galilean moons. Io circles Jupiter twice in the time Europa takes to go around once.',
     featureView: 'parent',
     source: 'https://science.nasa.gov/jupiter/jupiter-moons/io/',
     mapNote: 'False-color Galileo mosaic · detail varies.',
@@ -114,7 +116,7 @@ export const smallBodies: Body[] = [
       'Ganymede is the largest moon in the solar system. Bright grooved terrain contrasts with older, darker regions in this spacecraft mosaic.',
     feature: 'See the Jupiter system',
     featureText:
-      'Pull back to place Ganymede beside Jupiter. Atlas sizes and spacing are illustrative; mission playback uses recorded positions and physical dimensions.',
+      'Ganymede takes just over seven days to circle Jupiter. In that time Europa makes two circuits and Io makes four.',
     featureView: 'parent',
     source: 'https://science.nasa.gov/jupiter/jupiter-moons/ganymede/',
     mapNote: 'Monochrome mosaic · black polar areas are unobserved.',
@@ -139,7 +141,7 @@ export const smallBodies: Body[] = [
       'The outermost Galilean moon carries a dense record of impacts. Voyager and Galileo images bring its cratered landscape into view.',
     feature: 'See the Jupiter system',
     featureText:
-      'Pull back to place Callisto beside Jupiter. Atlas sizes and spacing are illustrative; mission playback uses recorded positions and physical dimensions.',
+      'Callisto is the outermost of these four moons. One trip around Jupiter takes nearly seventeen Earth days.',
     featureView: 'parent',
     source: 'https://science.nasa.gov/jupiter/jupiter-moons/callisto/',
     mapNote: 'Monochrome mosaic · black polar areas are unobserved.',
@@ -164,10 +166,12 @@ export const smallBodies: Body[] = [
       'Mimas orbits close to Saturn’s main rings. Cassini photographed its enormous Herschel impact crater.',
     feature: 'See the Saturn system',
     featureText:
-      'Pull back to place Mimas beside Saturn. Atlas sizes and spacing are illustrative; mission playback uses recorded positions and physical dimensions.',
+      'Mimas travels close to the rings. It circles Saturn in less than a day, roughly twice for every orbit of Tethys.',
     featureView: 'parent',
     source: 'https://science.nasa.gov/saturn/moons/facts/',
-    mapNote: 'Untextured ellipsoid · surface detail is not mapped.',
+    mapNote: 'Monochrome Cassini mosaic · uneven detail.',
+    texture: 'mimas-1k.jpg',
+    textureWest: true,
   },
   {
     id: 'enceladus',
@@ -187,7 +191,7 @@ export const smallBodies: Body[] = [
       'Cassini found plumes erupting from Enceladus’s south polar terrain.',
     feature: 'See the Saturn system',
     featureText:
-      'Pull back to place Enceladus beside Saturn. Atlas sizes and spacing are illustrative; mission playback uses recorded positions and physical dimensions.',
+      'Enceladus completes two circuits of Saturn for every one made by Dione. Compare their paths outside the main rings.',
     featureView: 'parent',
     source: 'https://science.nasa.gov/saturn/moons/facts/',
     mapNote: 'Monochrome Cassini mosaic · source lighting retained.',
@@ -212,10 +216,12 @@ export const smallBodies: Body[] = [
       'Tethys belongs to Saturn’s family of icy moons. Cassini’s close views revealed mysterious red arcs across its surface.',
     feature: 'See the Saturn system',
     featureText:
-      'Pull back to place Tethys beside Saturn. Atlas sizes and spacing are illustrative; mission playback uses recorded positions and physical dimensions.',
+      'A little farther from the rings than Enceladus, Tethys takes almost two days to circle Saturn.',
     featureView: 'parent',
     source: 'https://science.nasa.gov/saturn/moons/facts/',
-    mapNote: 'Untextured ellipsoid · surface detail is not mapped.',
+    mapNote: 'Monochrome Cassini mosaic · source shadows retained.',
+    texture: 'tethys-1k.jpg',
+    textureWest: true,
   },
   {
     id: 'dione',
@@ -235,10 +241,12 @@ export const smallBodies: Body[] = [
       'Dione is one of the moons explored repeatedly by Cassini. The spacecraft detected an extraordinarily thin atmosphere around it.',
     feature: 'See the Saturn system',
     featureText:
-      'Pull back to place Dione beside Saturn. Atlas sizes and spacing are illustrative; mission playback uses recorded positions and physical dimensions.',
+      'Dione lies outside the orbit of Enceladus. Each time Dione returns to the same point in its orbit, Enceladus has made two circuits.',
     featureView: 'parent',
     source: 'https://science.nasa.gov/saturn/moons/facts/',
-    mapNote: 'Untextured ellipsoid · surface detail is not mapped.',
+    mapNote: 'Cassini and Voyager mosaic · detail varies.',
+    texture: 'dione-1k.jpg',
+    textureWest: true,
   },
   {
     id: 'rhea',
@@ -258,10 +266,12 @@ export const smallBodies: Body[] = [
       'Rhea travels beyond Dione and inside Titan’s orbit. Cassini found a very thin atmosphere around this icy world.',
     feature: 'See the Saturn system',
     featureText:
-      'Pull back to place Rhea beside Saturn. Atlas sizes and spacing are illustrative; mission playback uses recorded positions and physical dimensions.',
+      'Saturn’s rings lie well inside the orbit of Rhea. A circuit of the planet takes this moon about four and a half days.',
     featureView: 'parent',
     source: 'https://science.nasa.gov/saturn/moons/facts/',
-    mapNote: 'Untextured ellipsoid · surface detail is not mapped.',
+    mapNote: 'Cassini and Voyager mosaic · source shading retained.',
+    texture: 'rhea-1k.jpg',
+    textureWest: true,
   },
   {
     id: 'iapetus',
@@ -281,10 +291,12 @@ export const smallBodies: Body[] = [
       'Distant Iapetus passes through debris associated with Phoebe’s ring. Its striking contrast between dark and bright terrain intrigued astronomers long before Cassini.',
     feature: 'See the Saturn system',
     featureText:
-      'Pull back to place Iapetus beside Saturn. Atlas sizes and spacing are illustrative; mission playback uses recorded positions and physical dimensions.',
+      'It takes Iapetus nearly eighty days to circle Saturn. Mimas can make more than eighty orbits in the same time.',
     featureView: 'parent',
     source: 'https://science.nasa.gov/saturn/moons/facts/',
-    mapNote: 'Untextured ellipsoid · surface detail is not mapped.',
+    mapNote: 'Cassini mosaic · Voyager images cover the poles.',
+    texture: 'iapetus-1k.jpg',
+    textureWest: true,
   },
   {
     id: 'miranda',
@@ -304,7 +316,7 @@ export const smallBodies: Body[] = [
       'Miranda is the innermost of Uranus’s five major moons. Voyager 2 photographed it during the 1986 encounter.',
     feature: 'See the Uranus system',
     featureText:
-      'Pull back to place Miranda beside Uranus. Atlas sizes and spacing are illustrative; mission playback uses recorded positions and physical dimensions.',
+      'Trace the tilt of Uranus’s rings out to Miranda. The smallest of the five major moons completes an orbit in just over a day.',
     featureView: 'parent',
     source: 'https://science.nasa.gov/uranus/moons/facts/',
     mapNote: 'Untextured ellipsoid · surface detail is not mapped.',
@@ -327,7 +339,7 @@ export const smallBodies: Body[] = [
       'Ariel is one of the five major moons photographed by Voyager 2 as it crossed the Uranus system in 1986.',
     feature: 'See the Uranus system',
     featureText:
-      'Pull back to place Ariel beside Uranus. Atlas sizes and spacing are illustrative; mission playback uses recorded positions and physical dimensions.',
+      'Ariel follows Miranda around the tilted equator of Uranus. Its orbit takes about two and a half Earth days.',
     featureView: 'parent',
     source: 'https://science.nasa.gov/uranus/moons/facts/',
     mapNote: 'Untextured ellipsoid · surface detail is not mapped.',
@@ -350,7 +362,7 @@ export const smallBodies: Body[] = [
       'Umbriel circles Uranus between Ariel and Titania. Voyager 2 photographed it during its visit to Uranus.',
     feature: 'See the Uranus system',
     featureText:
-      'Pull back to place Umbriel beside Uranus. Atlas sizes and spacing are illustrative; mission playback uses recorded positions and physical dimensions.',
+      'Umbriel is almost the same size as Ariel. Its wider orbit adds more than a day to the trip around Uranus.',
     featureView: 'parent',
     source: 'https://science.nasa.gov/uranus/moons/facts/',
     mapNote: 'Untextured ellipsoid · surface detail is not mapped.',
@@ -373,7 +385,7 @@ export const smallBodies: Body[] = [
       'Titania belongs to Uranus’s five major moons. Voyager 2’s 1986 flyby remains the source of its close spacecraft imagery.',
     feature: 'See the Uranus system',
     featureText:
-      'Pull back to place Titania beside Uranus. Atlas sizes and spacing are illustrative; mission playback uses recorded positions and physical dimensions.',
+      'Titania is the largest of the five major moons. Its orbit lies between those of Umbriel and Oberon.',
     featureView: 'parent',
     source: 'https://science.nasa.gov/uranus/moons/facts/',
     mapNote: 'Untextured ellipsoid · surface detail is not mapped.',
@@ -396,7 +408,7 @@ export const smallBodies: Body[] = [
       'Oberon is the outermost of Uranus’s five major moons. Voyager 2 photographed it in 1986.',
     feature: 'See the Uranus system',
     featureText:
-      'Pull back to place Oberon beside Uranus. Atlas sizes and spacing are illustrative; mission playback uses recorded positions and physical dimensions.',
+      'From the outermost of the five major moons, a circuit of Uranus takes nearly two weeks. Miranda makes almost ten in that time.',
     featureView: 'parent',
     source: 'https://science.nasa.gov/uranus/moons/facts/',
     mapNote: 'Untextured ellipsoid · surface detail is not mapped.',
@@ -419,7 +431,7 @@ export const smallBodies: Body[] = [
       'Triton orbits opposite Neptune’s rotation. Voyager 2 discovered active geysers during the 1989 flyby.',
     feature: 'See the Neptune system',
     featureText:
-      'Pull back to place Triton beside Neptune. Atlas sizes and spacing are illustrative; mission playback uses recorded positions and physical dimensions.',
+      'Neptune turns one way and Triton travels the other. The dark gap in this mosaic marks the north that Voyager could not see.',
     featureView: 'parent',
     source: 'https://science.nasa.gov/neptune/moons/triton/',
     mapNote: 'Enhanced color · black northern area is unobserved.',
@@ -444,7 +456,7 @@ export const smallBodies: Body[] = [
       'Charon is Pluto’s largest moon. New Horizons revealed its landscape during the July 2015 flyby.',
     feature: 'See the Pluto system',
     featureText:
-      'Pull back to place Charon beside Pluto. Atlas sizes and spacing are illustrative; mission playback uses recorded positions and physical dimensions.',
+      'Charon is about half as wide as Pluto. The pair always present the same faces to each other as they circle their common center.',
     featureView: 'parent',
     source: 'https://science.nasa.gov/dwarf-planets/pluto/moons/charon/',
     mapNote: 'Monochrome · black southern area is unobserved.',

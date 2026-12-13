@@ -6,6 +6,9 @@ import {
   DISCOVERY_DWELL_SECONDS,
 } from './mission-journeys';
 import { missionRecords } from './ephemeris';
+import { archiveFor } from './mission-archive';
+import { atlasArchive } from './atlas-archive';
+import ArchiveViewer from './archive-viewer';
 import SceneStory from './scene-story';
 import ReadingChapter from './reading-chapter';
 import TransferCaption from './transfer-caption';
@@ -87,6 +90,7 @@ export default function Home() {
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [held, setHeld] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [motion, setMotion] = useState(true);
   const [paths, setPaths] = useState(true);
@@ -333,6 +337,7 @@ export default function Home() {
     };
   }, []);
   useEffect(() => {
+    if (archiveOpen) return;
     let last = performance.now();
     const timer = window.setInterval(() => {
       const now = performance.now(),
@@ -363,7 +368,7 @@ export default function Home() {
       }
     }, 100);
     return () => clearInterval(timer);
-  }, [speed, goStep]);
+  }, [speed, goStep, archiveOpen]);
   useEffect(() => {
     const strip = timeline.current;
     const stop = strip?.querySelector<HTMLElement>(`[data-step="${step}"]`);
@@ -408,6 +413,17 @@ export default function Home() {
   const milestone = mode === 'story' && step >= 0 ? milestones[step] : null;
   const journey = milestone?.journey;
   const record = milestone ? missionRecords[step] : null;
+  const portrait = mode === 'atlas' && body ? atlasArchive[body.id] : undefined;
+  const archive = record && !welcomeOpen && archiveFor(record.id);
+  const archiveViewer =
+    archive && journey ? (
+      <ArchiveViewer
+        key={record.id}
+        record={archive}
+        discovery={journey.discoveryText}
+        onOpenChange={setArchiveOpen}
+      />
+    ) : null;
   const hasTrajectory = !!record && record.quality !== 'unavailable';
   const activeMission = !readingMode && telemetry.missionIndex === step;
   const transferring =
@@ -422,6 +438,12 @@ export default function Home() {
     (!activeMission || !telemetry.ready);
   const bridgeVisible = transferring || closing > 0 || preparingHandoff;
   const bridgeMission = closing > 0 ? milestones[step + 1] : milestone;
+  const decadeJump = transferring
+    ? telemetry.decadeJump
+    : !!bridgeMission &&
+      Number(bridgeMission.year) -
+        Number(milestones[closing > 0 ? step : step - 1]?.year) >=
+        10;
   const arrivalBody =
     milestone?.body === 'belt'
       ? bodyById.belt
@@ -911,10 +933,14 @@ export default function Home() {
         </span>
         {!readingMode && (
           <div>
-            <label>
-              <Switch checked={paths} onCheckedChange={setPaths} size="sm" />{' '}
-              {mode === 'atlas' ? 'Orbit paths' : 'Flight path'}
-            </label>
+            {mode === 'atlas' || hasTrajectory ? (
+              <label>
+                <Switch checked={paths} onCheckedChange={setPaths} size="sm" />{' '}
+                {mode === 'atlas' ? 'Orbit paths' : 'Flight path'}
+              </label>
+            ) : (
+              <span>World view · no recorded path</span>
+            )}
             <DeferredAtlasControls active={mode === 'atlas'}>
               {mode === 'atlas' && (
                 <>
@@ -953,6 +979,7 @@ export default function Home() {
     ),
     [
       paths,
+      hasTrajectory,
       labels,
       motion,
       milestone,
@@ -970,8 +997,8 @@ export default function Home() {
     >
       <SolarScene
         request={request}
-        motion={motion}
-        flightPaused={welcomeOpen || held}
+        motion={motion && !archiveOpen}
+        flightPaused={welcomeOpen || held || archiveOpen}
         speed={speed}
         paths={paths}
         interfaceVisible={!welcomeOpen && !clean}
@@ -1035,7 +1062,18 @@ export default function Home() {
                     <span key={i}>{line}</span>
                   ))}
                 </h1>
-                <p className="narrative-description">{description}</p>
+                <p className="narrative-description">
+                  {body && !atlasNotesVisible
+                    ? description.split(/(?<=[.!?])\s/)[0]
+                    : description}
+                </p>
+                {body?.mapNote && !atlasNotesVisible && (
+                  <p className="portrait-coverage">
+                    {portrait
+                      ? 'Illustrated shape · photo in field notes'
+                      : body.mapNote}
+                  </p>
+                )}
               </div>
             </>
           )}
@@ -1056,9 +1094,18 @@ export default function Home() {
               <span aria-hidden="true">{briefingOpen ? '−' : '+'}</span>
             </button>
           )}
+          {journey &&
+            step === milestones.length - 1 &&
+            dwell === 1 &&
+            !briefingOpen && (
+              <button className="ending-atlas" onClick={overview}>
+                Explore the atlas <ArrowUpRight size={14} aria-hidden="true" />
+              </button>
+            )}
           {journey ? (
             <div className="mission-details" id="mission-briefing">
               <p className="mobile-briefing-description">{description}</p>
+              {briefingOpen && archiveViewer}
               {activeMission && telemetry.rangeKm !== undefined && (
                 <p className="briefing-measurements">
                   {Math.round(telemetry.rangeKm).toLocaleString()} km from{' '}
@@ -1313,7 +1360,16 @@ export default function Home() {
               >
                 {renderAtlasNotes && (
                   <>
+                    {body.mapNote && <p className="map-note">{body.mapNote}</p>}
                     <p className="atlas-note-description">{description}</p>
+                    {portrait && (
+                      <ArchiveViewer
+                        key={body.id}
+                        record={portrait}
+                        discovery={body.description}
+                        onOpenChange={setArchiveOpen}
+                      />
+                    )}
                     <dl className="atlas-facts">
                       <div>
                         <dt>MEAN DISTANCE FROM THE SUN</dt>
@@ -1369,7 +1425,6 @@ export default function Home() {
                         </div>
                       </div>
                     )}
-                    {body.mapNote && <p className="map-note">{body.mapNote}</p>}
                     {source && (
                       <a
                         className="field-source"
@@ -1388,6 +1443,7 @@ export default function Home() {
         </section>
         {readingMode && journey && milestone && (
           <ReadingChapter
+            archive={archiveViewer}
             chapter={`${String(step + 1).padStart(2, '0')} / ${milestones.length}`}
             mission={milestone.mission}
             year={milestone.year}
@@ -1401,6 +1457,9 @@ export default function Home() {
         )}
         {!readingMode && journey && milestone && (
           <SceneStory
+            archive={
+              discoveryBeat?.primary && !briefingOpen ? archiveViewer : null
+            }
             onBinding={onStoryBinding}
             chapter={`${String(step + 1).padStart(2, '0')} / ${milestones.length}`}
             mission={milestone.mission}
@@ -1415,7 +1474,9 @@ export default function Home() {
             }
             description={
               discoveryBeat && !discoveryBeat.primary
-                ? `${milestone.mission} passes ${bodyById[discoveryBeat.body].name}. This recorded encounter is one stage of its onward journey.`
+                ? record?.id === 'parker' && discoveryBeat.body === 'venus'
+                  ? 'Venus takes some of Parker’s orbital energy. With less energy, the probe can fall closer to the Sun on its next pass.'
+                  : discoveryBeat.label
                 : description
             }
             subject={
@@ -1460,14 +1521,25 @@ export default function Home() {
                   ? 'HISTORICAL TIME-LAPSE'
                   : 'CAMERA IN FLIGHT'}
             </p>
-            <p className="transfer-year">
+            <p
+              className={decadeJump ? 'transfer-year' : 'transfer-date'}
+              aria-live="off"
+            >
               {telemetry.utc
-                ? new Date(telemetry.utc).getUTCFullYear()
+                ? decadeJump
+                  ? new Date(telemetry.utc).getUTCFullYear()
+                  : new Date(telemetry.utc).toLocaleDateString('en-GB', {
+                      month: 'short',
+                      year: 'numeric',
+                      timeZone: 'UTC',
+                    })
                 : mode === 'story'
                   ? (milestone?.year ?? 'PREPARING')
                   : 'ATLAS'}
             </p>
-            <p>{closing > 0 ? 'Leaving the encounter' : transitionLabel}</p>
+            {decadeJump && (
+              <p>{closing > 0 ? 'Leaving the encounter' : transitionLabel}</p>
+            )}
             <div className="transfer-progress" aria-hidden="true">
               <span
                 style={{
@@ -1476,7 +1548,11 @@ export default function Home() {
               />
             </div>
             <p className="transfer-destination">
-              <span>{mode === 'atlas' ? 'Destination' : 'Next encounter'}</span>
+              {decadeJump && (
+                <span>
+                  {mode === 'atlas' ? 'Destination' : 'Next encounter'}
+                </span>
+              )}
               <strong>
                 {bridgeMission?.mission ?? body?.name ?? 'Solar system'}
               </strong>

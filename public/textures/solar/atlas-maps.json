@@ -1,0 +1,118 @@
+[
+  {
+    "body": "dione",
+    "file": "dione-1k.jpg",
+    "source": "https://astrogeology.usgs.gov/search/map/dione_cassini_voyager_global_mosaic_154m",
+    "image": "https://astrogeology.usgs.gov/ckan/dataset/acb98ae6-ec50-42df-9a74-142d177bbe6d/resource/8a6a8ada-42e1-4b92-b13e-c63493133efc/download/full.jpg",
+    "authors": "NASA, JPL, Space Science Institute",
+    "originators": "NASA, JPL, Space Science Institute",
+    "publisher": "USGS Astrogeology Science Center",
+    "use": ["Public domain", "Please cite authors"],
+    "projection": {
+      "Map Projection Name": "Simple Cylindrical",
+      "Latitude Type": "Planetocentric",
+      "Longitude Direction": "Positive West",
+      "Longitude Domain": "-180 to 180",
+      "Minimum Latitude": "-90",
+      "Maximum Latitude": "90"
+    },
+    "processing": "Unchanged 1024 × 512 browse image. Original lighting, joins and differences in resolution remain.",
+    "sha256": "3d4fadf8ae8e522f73fffcc706a9486fc13760dab4e3191f9ddccd4c2e7ce358"
+  },
+  {
+    "body": "iapetus",
+    "file": "iapetus-1k.jpg",
+    "source": "https://astrogeology.usgs.gov/search/map/iapetus_cassini_voyager_global_mosaic_803m",
+    "image": "https://astrogeology.usgs.gov/ckan/dataset/6ac8ecfb-36e7-4113-8d16-c92ba857c3d7/resource/141c2d1e-aa01-4e2f-969a-e46a581db4b9/download/full.jpg",
+    "authors": "Space Science Institute, Cassini Team, Jet Propulsion Laboratory",
+    "originators": "Space Science Institute, Cassini Team, Jet Propulsion Laboratory",
+    "publisher": "USGS Astrogeology Science Center",
+    "use": ["Public domain", "Please cite authors"],
+    "projection": {
+      "Map Projection Name": "Simple Cylindrical",
+      "Latitude Type": "Planetocentric",
+      "Longitude Direction": "Positive West",
+      "Longitude Domain": "-180 to 180",
+      "Minimum Latitude": "-90",
+      "Maximum Latitude": "90"
+    },
+    "processing": "Unchanged 1024 × 512 browse image. Original lighting, joins and differences in resolution remain.",
+    "sha256": "c8fae974a837a641769ca0e34efd9f5cf442804806b5e12f09f2080ce524cfd3"
+  },
+  {
+    "body": "phobos",
+    "file": "phobos-1k.jpg",
+    "source": "https://astrogeology.usgs.gov/search/map/phobos_mars_express_src_global_mosaic_12m",
+    "image": "https://astrogeology.usgs.gov/ckan/dataset/ca781f2d-0e29-4560-a14e-1b41269c74a9/resource/6c47165c-4094-4ff5-8a21-065deb4319d6/download/phobos_me_src_mosaic_global_1024.jpg",
+    "authors": "Mars Express HRSC Instrument Team",
+    "originators": "Europlanet Research Infrastructure",
+    "publisher": "USGS Astrogeology Science Center",
+    "use": ["public domain", "Please cite authors"],
+    "projection": {
+      "Map Projection Name": "Simple Cylindrical",
+      "Latitude Type": "Planetocentric",
+      "Longitude Direction": "Positive East",
+      "Longitude Domain": "-180 to 180",
+      "Minimum Latitude": "-90",
+      "Maximum Latitude": "90"
+    },
+    "processing": "Unchanged 1024 × 512 browse image. Original lighting, joins and differences in resolution remain.",
+    "sha256": "9a213def7487fc46eef745cafaf7c1883ac00144ce9f071c6c469c53340352d6"
+  },
+  {
+    "body": "rhea",
+    "file": "rhea-1k.jpg",
+    "source": "https://astrogeology.usgs.gov/search/map/rhea_cassini_voyager_global_mosaic_417m",
+    "image": "https://astrogeology.usgs.gov/ckan/dataset/22bc1015-d9c9-4212-86c3-e42061b204d4/resource/77fa77f8-6d6b-4072-9360-17138caa6e7d/download/full.jpg",
+    "authors": "T. Roatsch, E. Kersten, A. Hoffmeister, M. Wahlisch",
+    "originators": "NASA, JPL, Space Science Institute",
+    "publisher": "USGS Astrogeology Science Center",
+    "use": ["Public domain", "Please cite authors"],
+    "projection": {
+      "Map Projection Name": "Simple Cylindrical",
+      "Latitude Type": "Planetocentric",
+      "Longitude Direction": "Positive West",
+      "Longitude Domain": "-180 to 180",
+      "Minimum Latitude": "-90",
+      "Maximum Latitude": "90"
+    },
+    "processing": "Unchanged 1024 × 512 browse image. Original lighting, joins and differences in resolution remain.",
+    "sha256": "1f1401668e26a42f33aa88ab337981dd621382b137fd04847286dc5f780a9f0b"
+  },
+  {
+    "body": "tethys",
+    "file": "tethys-1k.jpg",
+    "source": "https://astrogeology.usgs.gov/search/map/tethys_cassini_global_mosaic_293m",
+    "image": "https://astrogeology.usgs.gov/ckan/dataset/e40296c1-b4bf-46d8-86af-4b6cf0301b0c/resource/36d40203-d9b3-447e-9004-c3dc100bde04/download/full.jpg",
+    "authors": "Roatsch, T., Kersten, E., Hoffmeister, A., Wahlisch, M.",
+    "originators": "NASA, JPL, Space Science Institute",
+    "publisher": "USGS Astrogeology Science Center",
+    "use": ["Public domain", "Please cite authors"],
+    "projection": {
+      "Map Projection Name": "Simple Cylindrical",
+      "Latitude Type": "Planetocentric",
+      "Longitude Direction": "Positive West",
+      "Longitude Domain": "-180 to 180",
+      "Minimum Latitude": "-90",
+      "Maximum Latitude": "90"
+    },
+    "processing": "Unchanged 1024 × 512 browse image. Original lighting, joins and differences in resolution remain.",
+    "sha256": "3bb0cc869a81bce4cfbb1fb6b65de323df07214a9655b5f2839a03d1cea83b7b"
+  },
+  {
+    "body": "mimas",
+    "file": "mimas-1k.jpg",
+    "source": "https://science.nasa.gov/photojournal/mimas-global-map-june-2017/",
+    "image": "https://images-assets.nasa.gov/image/PIA17214/PIA17214~orig.jpg",
+    "authors": "NASA/JPL-Caltech/Space Science Institute",
+    "use": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "projection": {
+      "Map Projection Name": "Simple Cylindrical",
+      "Longitude Direction": "Positive West",
+      "Landmark": "Herschel lies near 19% of the width, consistent with 111.76° W and a central meridian of 0°.",
+      "Control": "https://planetarynames.wr.usgs.gov/Feature/2478"
+    },
+    "processing": "Monochrome June 2017 Cassini mosaic reduced from 5760 × 2880 to 1024 × 512 with Lanczos resampling. Original shading and variations in coverage remain.",
+    "sha256": "1a83eb7973d129fb1ee08ee3eb89a1d07d3e95d32fcd047b49822e5343736e30"
+  }
+]

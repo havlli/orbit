@@ -66,6 +66,7 @@ export const bodies: Body[] = [
     featureText:
       'The Sun’s outer atmosphere reaches far beyond its visible surface. In 2021, Parker Solar Probe became the first spacecraft to fly through it.',
     featureView: 'corona',
+    mapNote: 'Illustrative corona · no fixed crossing boundary.',
     source: nasa + 'sun/facts/',
   },
   {
@@ -301,8 +302,7 @@ export const bodies: Body[] = [
     featureText:
       'Its dark rings share the planet’s tilted equator. This view makes the unusual orientation visible against the rest of the solar system.',
     featureView: 'rings',
-    mapNote:
-      'Schematic rings: widths and brightness are exaggerated; some inner and outer rings are omitted.',
+    mapNote: 'Schematic rings · widths enlarged, some bands omitted.',
     source: nasa + 'uranus/facts/',
   },
   {
@@ -314,6 +314,7 @@ export const bodies: Body[] = [
     angle: 5.8,
     color: '#6494e1',
     texture: 'neptune-2k.jpg',
+    mapNote: 'Enhanced color · atmospheric portrait.',
     au: '30.1',
     diameter: '49,528 km',
     period: '165 Earth years',
@@ -329,6 +330,7 @@ export const bodies: Body[] = [
   {
     id: 'pluto',
     texture: 'pluto.jpg',
+    mapNote: 'Black southern area · missing imagery.',
     name: 'Pluto',
     kind: 'DWARF PLANET',
     radius: 0.44,
@@ -383,9 +385,11 @@ export const bodies: Body[] = [
       'As an icy body approaches the Sun, warming material escapes to form a coma and tails.',
     feature: 'Follow the tail',
     featureText:
-      'A comet’s ion tail points away from the Sun, shaped by the solar wind. This is a schematic comet, not a reconstruction of a specific object.',
+      'The blue ion tail points away from the Sun. Dust fans out along a curve.',
+    mapNote:
+      'Illustrated nucleus and tails · colors distinguish the two streams.',
     featureView: 'tail',
-    source: nasa + 'solar-system/comets/',
+    source: nasa + 'solar-system/comets/facts/',
   },
   ...smallBodies,
 ];
@@ -432,7 +436,7 @@ export const milestones: Milestone[] = [
     mission: 'MARINER 2',
     journey: journeys.mariner2,
     title: 'The first planetary encounter.',
-    text: 'Mariner 2 passes Venus, becoming the first successful mission to another planet.',
+    text: 'The first successful probe to another planet carries no camera. How hot is the world beneath those bright clouds?',
     source: firsts,
   },
   {
@@ -462,8 +466,8 @@ export const milestones: Milestone[] = [
     body: 'belt',
     mission: 'PIONEER 10',
     journey: journeys.belt,
-    title: 'Through the uncharted.',
-    text: 'Pioneer 10 completes the first crossing of the asteroid belt.',
+    title: 'Between Mars and Jupiter.',
+    text: 'There is a vast gap between most asteroids. The risk to Pioneer 10 comes from fragments too small to see from Earth.',
     source: firsts,
   },
   {
@@ -473,7 +477,7 @@ export const milestones: Milestone[] = [
     mission: 'PIONEER 10',
     journey: journeys.pioneer10,
     title: 'The first giant.',
-    text: 'Pioneer 10 makes the first close encounter with Jupiter.',
+    text: 'Ten months after leaving the belt, the same spacecraft approaches Jupiter. Its instruments are about to enter intense radiation.',
     source: firsts,
   },
   {
@@ -503,7 +507,7 @@ export const milestones: Milestone[] = [
     mission: 'VOYAGER 2',
     journey: journeys.uranus,
     title: 'A world on its side.',
-    text: 'Voyager 2 makes the first and still only close flyby of Uranus, revealing its unusual magnetic environment and family of moons.',
+    text: 'The pole of Uranus points almost straight toward the Sun. Voyager 2 gets a rare look down onto the rings.',
     view: 'rings',
     source: firsts,
   },
@@ -523,8 +527,8 @@ export const milestones: Milestone[] = [
     body: 'saturn',
     mission: 'CASSINI',
     journey: journeys.cassini,
-    title: 'We stay a while.',
-    text: 'Cassini enters Saturn orbit, beginning years of investigation across the rings, atmosphere and moons.',
+    title: 'A turn into orbit.',
+    text: 'The other visitors flew past Saturn. Cassini must slow down enough for the planet’s gravity to keep it here.',
     view: 'rings',
     source: firsts,
   },
@@ -535,7 +539,7 @@ export const milestones: Milestone[] = [
     mission: 'HUYGENS',
     journey: journeys.huygens,
     title: 'Beneath the golden haze.',
-    text: 'Huygens lands on Titan, revealing a landscape shaped by flowing liquid. It is the most distant landing yet.',
+    text: 'Cassini has released a small probe into Titan’s path. What lies beneath the thick orange clouds?',
     source: firsts,
   },
   {
@@ -555,7 +559,7 @@ export const milestones: Milestone[] = [
     mission: 'NEW HORIZONS',
     journey: journeys.horizons,
     title: 'A new horizon.',
-    text: 'After nine years in flight, New Horizons passes Pluto, revealing mountains and flowing ice.',
+    text: 'After nine years in flight, New Horizons has a single pass to study the bright heart on Pluto’s face.',
     source: nasa + 'mission/new-horizons/',
   },
   {
@@ -564,8 +568,8 @@ export const milestones: Milestone[] = [
     body: 'sun',
     mission: 'PARKER SOLAR PROBE',
     journey: journeys.parker,
-    title: 'Into the atmosphere of a star.',
-    text: 'Parker Solar Probe crosses into the Sun’s corona.',
+    title: 'Falling toward the Sun.',
+    text: 'Parker needs to shed some of the speed it inherited from Earth. Its fourth encounter with Venus will bring the Sun within reach.',
     view: 'corona',
     source: 'https://svs.gsfc.nasa.gov/14036/',
   },

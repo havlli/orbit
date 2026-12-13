@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { ArrowUpRight, ArrowRight, Orbit } from 'lucide-react';
+import ExpeditionPreview from './expedition-preview';
 
 export type EntryMode = 'story' | 'atlas';
 export interface ScenePreparation {
@@ -31,7 +32,7 @@ export default function ExpeditionWelcome({
   const cycleChoices = (event: KeyboardEvent<HTMLDialogElement>) => {
     if (event.key !== 'Tab') return;
     const choices = event.currentTarget.querySelectorAll<HTMLButtonElement>(
-      '.welcome-choices button:not(:disabled)',
+      '.welcome-choices button:not(:disabled), .preview-link:not(:disabled)',
     );
     const first = choices[0];
     const last = choices[choices.length - 1];
@@ -112,7 +113,7 @@ export default function ExpeditionWelcome({
             <span>
               <strong>Begin the journey</strong>
               <small>
-                16 encounters · <span className="welcome-dates">1957–2021</span>
+                16 encounters · <span className="welcome-dates">~11 min</span>
               </small>
             </span>
             <ArrowRight size={21} strokeWidth={1.5} aria-hidden="true" />
@@ -132,6 +133,7 @@ export default function ExpeditionWelcome({
           </button>
         </div>
         <div className="welcome-preparation">
+          <ExpeditionPreview disabled={choice !== null} />
           <output
             className="welcome-status"
             aria-live="polite"

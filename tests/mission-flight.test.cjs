@@ -21,7 +21,10 @@ const {
 } = require('../app/spacecraft.ts');
 const { milestones } = require('../app/solar-data.ts');
 const { MissionFlight } = require('../app/mission-flight.ts');
-const { MissionPlayback } = require('../app/mission-cinematography.ts');
+const {
+  MissionPlayback,
+  missionVerticalFraming,
+} = require('../app/mission-cinematography.ts');
 const {
   ExpeditionFlight,
   validateTimelapse,
@@ -400,17 +403,25 @@ test('the opening record starts beside scene assets, shares pending work and ret
     const loading = exerciseSceneFunctions(
       `const live = { current: { request: { missionIndex: 0 } } };
        const loadEphemeris = state.loadEphemeris;
-       const bodies = state.bodies, tex = state.loadTexture;
+       const bodyById = Object.fromEntries(state.bodies.map(body => [body.id, body]));
+       const tex = state.loadTexture, setLoadProgress = () => {};
+       let loaded = 0;
        const disposed = false;`,
       [
         ['    const openingMissionIndex =', '    renderer.setPixelRatio('],
-        ['    const textureCache =', '    const seeded ='],
+        ['    const textureCache =', '    const worldTextures ='],
       ],
       'return load;',
       state,
     );
     assert.equal(order[0], '/ephemeris/sputnik.json');
     assert.ok(order.some((url) => url.startsWith('/textures/')));
+    assert.deepEqual(order.slice(1), [
+      '/textures/solar/earth-day-2k.jpg',
+      '/textures/solar/earth-night-2k.jpg',
+      '/textures/solar/earth-clouds-2k.jpg',
+      '/textures/rings.png',
+    ]);
     assert.equal(loadEphemeris(0), state.opening);
     assert.equal(requests.length, 1, 'entry shares the pending opening fetch');
     requests[0].resolve({ ok: false });
@@ -1222,6 +1233,7 @@ test('cancelling a pending journey preserves the displayed atlas camera', () => 
 });
 
 test('transfer controls discard queued zoom while retaining the next live touch movement', () => {
+  const { AtlasCoast } = require('../app/atlas-coast.ts');
   const { PointerGesture } = require('../app/pointer-gesture.ts');
   const from = expeditionView(11, 1),
     to = { ...from, atlasBlend: 1 };
@@ -1229,6 +1241,7 @@ test('transfer controls discard queued zoom while retaining the next live touch 
     const result = exerciseSceneFunctions(
       `
       const { PointerGesture } = state;
+      const coast = new state.AtlasCoast();
       let expedition = state.blocked === 'expedition' ? new state.ExpeditionFlight(state.from, state.to, null, true) : null;
       let missionLoading = state.blocked === 'loading';
       const mission = null, flight = null;
@@ -1253,7 +1266,7 @@ test('transfer controls discard queued zoom while retaining the next live touch 
       zoomBy(1);
       return { held, arrived, zoom: userZoom, interactions };
     `,
-      { blocked, PointerGesture, ExpeditionFlight, from, to },
+      { blocked, PointerGesture, AtlasCoast, ExpeditionFlight, from, to },
     );
     assert.deepEqual(result.held, {
       yaw: 0.2,
@@ -1265,6 +1278,34 @@ test('transfer controls discard queued zoom while retaining the next live touch 
     assert.equal(result.zoom, Math.exp(-0.18));
     assert.equal(result.interactions, 1);
   }
+});
+
+test('atlas releases cover the same short arc at uneven frame rates and cancel on renewed input', () => {
+  const { AtlasCoast } = require('../app/atlas-coast.ts');
+  const coast = new AtlasCoast();
+  const arc = (dt) => {
+    coast.reset(20);
+    for (let i = 1; i <= 5; i++) coast.track(21, -7, 20 + i * 16);
+    coast.release(104);
+    let total = 0;
+    for (let i = 0; i < 100; i++)
+      total += coast.advance(dt[i % dt.length])?.yaw ?? 0;
+    assert.ok(total < -0.07 && total > -0.125);
+    assert.equal(coast.advance(0.1), undefined);
+    return total;
+  };
+  const reference = arc([1 / 30]);
+  for (const timing of [[1 / 60], [1 / 120], [0.01, 0.04, 0.008, 0.017]])
+    assert.ok(Math.abs(arc(timing) - reference) < 1e-10);
+  coast.reset(0);
+  coast.track(35, 0, 20);
+  coast.release(120);
+  assert.equal(coast.advance(0.05), undefined);
+  coast.track(30, 0, 140);
+  coast.release(155);
+  assert.ok(coast.advance(0.01));
+  coast.reset(160);
+  assert.equal(coast.advance(0.01), undefined);
 });
 
 test('resizing a mode return refits overview and field compositions without changing the current frame or epoch', () => {
@@ -1860,7 +1901,7 @@ test('every discovery gets a clear close-up at a fixed ephemeris time and return
               );
             target.addScaledVector(
               up,
-              -half * (0.2 + (mobile ? frame.discovery.amount * 0.2 : 0)),
+              -half * missionVerticalFraming(frame, mobile),
             );
             camera.lookAt(target);
             camera.updateMatrixWorld();
@@ -1923,8 +1964,7 @@ function missionProjection(frame, width, height) {
       .addScaledVector(
         up,
         -half *
-          (0.2 +
-            (mobile ? (frame.discovery?.amount ?? 0) * 0.2 : 0) +
+          (missionVerticalFraming(frame, mobile) +
             (mobile && height <= 760 ? 0.055 : 0)),
       ),
   );
@@ -2147,7 +2187,7 @@ test('the terminal portrait joins smoothly at the source interval and its statio
   }
 });
 
-test('mobile Uranus discovery keeps its full tilted ring silhouette inside the viewport throughout observation', () => {
+test('Uranus discovery keeps its full tilted ring silhouette inside the viewport throughout observation', () => {
   const index = milestones.findIndex(
       (milestone) => milestone.body === 'uranus',
     ),
@@ -2167,14 +2207,17 @@ test('mobile Uranus discovery keeps its full tilted ring silhouette inside the v
       pole,
     );
   for (const [width, height] of [
+    [1920, 889],
+    [1440, 900],
     [375, 700],
     [390, 844],
     [320, 568],
   ]) {
     const mission = new MissionFlight(milestones[index], data);
+    const mobile = width <= 760;
     let samples = 0;
     for (let tick = 0; tick < 1600; tick++) {
-      const frame = mission.update(1 / 30, false, false, true);
+      const frame = mission.update(1 / 30, false, false, mobile);
       if (frame.discovery?.amount > 0.99) {
         const bounds = missionSilhouette(
           [globe, ring],
@@ -2189,7 +2232,8 @@ test('mobile Uranus discovery keeps its full tilted ring silhouette inside the v
           `rings clip at ${width}×${height}: ${JSON.stringify(bounds)}`,
         );
         assert.ok(
-          bounds.minY >= 72 && bounds.maxY <= height - 312,
+          bounds.minY >= (mobile ? 72 : 85) &&
+            bounds.maxY <= height - (mobile ? 312 : 212),
           `rings leave the scene band: ${JSON.stringify(bounds)}`,
         );
         assert.ok(
@@ -4707,6 +4751,104 @@ test('single-encounter pursuit keeps its viewing direction through the gravity-a
   }
 });
 
+test('Mercury, Neptune and the Venus assist clear the timeline during desktop pursuit', () => {
+  for (const index of [7, 10, 15]) {
+    const flight = new MissionFlight(milestones[index], bundles[index]);
+    // At 40% Parker's camera leaves Venus and starts acquiring the Sun.
+    const end = bundles[index].id === 'parker' ? 160 : 400;
+    for (let tick = 0; tick <= end; tick++) {
+      flight.seek(tick / 400);
+      const frame = flight.update(0, true, false, false);
+      const camera = missionProjection(frame, 1920, 889);
+      const tangent = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const { focus } = frame;
+      const center = flight.bodyPositions.get(focus);
+      const radius = bundles[index].radiiKm[focus] / KM_PER_UNIT;
+      const { y, z } = center.clone().applyMatrix4(camera.matrixWorldInverse);
+      // Tangent to the lower edge of the disk in the camera's vertical plane.
+      const edge = Math.atan2(y, -z) - Math.asin(radius / Math.hypot(y, z));
+      const bottom = 0.5 - Math.tan(edge) / (2 * tangent);
+      assert.ok(bottom < 0.76, `${focus} reaches ${bottom} at ${tick / 400}`);
+    }
+    flight.dispose();
+  }
+});
+
+test('the pursuit sightline clears the dark limb at Mercury and both Saturn flybys', () => {
+  for (const index of [7, 8, 11]) {
+    const data = bundles[index];
+    for (const mobile of [false, true]) {
+      const flight = new MissionFlight(milestones[index], data);
+      for (let tick = 0; tick <= 800; tick++) {
+        flight.seek(tick / 800);
+        const { position, focus } = flight.update(0, true, false, mobile);
+        // The craft sits at the rebased origin. Only foreground worlds can
+        // intercept the ray from its centre to the camera.
+        const center = flight.bodyPositions.get(focus);
+        const ray = position.clone().normalize();
+        const along = center.dot(ray);
+        if (along <= 0 || along >= position.length()) continue;
+        const radius = data.radiiKm[focus] / KM_PER_UNIT;
+        const clearance =
+          center.clone().addScaledVector(ray, -along).length() - radius;
+        assert.ok(
+          clearance > 0.02 * (position.length() - along),
+          `${data.id} crosses the limb at ${tick / 800} (mobile ${mobile})`,
+        );
+      }
+      flight.dispose();
+    }
+  }
+});
+
+test('Saturn’s rings clear the frame during pursuit, observation and departure', () => {
+  for (const index of [8, 11]) {
+    const data = bundles[index];
+    const radius = data.radiiKm.saturn / KM_PER_UNIT;
+    const ring = new THREE.RingGeometry(radius * 1.14, radius * 2.31, 96);
+    ring.rotateX(-Math.PI / 2);
+    const [x, y, z] = data.poles.saturn;
+    const rotation = new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      new THREE.Vector3(x, z, -y).normalize(),
+    );
+    for (const [width, height] of [
+      [1920, 889],
+      [1440, 900],
+      [390, 844],
+      [375, 700],
+      [320, 568],
+    ]) {
+      const flight = new MissionFlight(milestones[index], data);
+      const mobile = width <= 760;
+      for (let tick = 0; tick < 650; tick++) {
+        const frame = flight.update(0.1, false, false, mobile);
+        const bounds = missionSilhouette(
+          [ring],
+          flight.bodyPositions.get('saturn'),
+          rotation,
+          missionProjection(frame, width, height),
+          width,
+          height,
+        );
+        // Short screens show the chapter title only, with the paragraph
+        // available in flight details. The date remains above the rings.
+        const caption = !mobile ? 212 : height <= 650 ? 286 : 350;
+        assert.ok(
+          bounds.minX >= 12 &&
+            bounds.maxX <= width - 12 &&
+            bounds.minY >= (mobile ? 108 : 85) &&
+            bounds.maxY <= height - caption,
+          `${data.id} at ${frame.progress} in ${width}×${height}: ${JSON.stringify(bounds)}`,
+        );
+        if (frame.chapterComplete) break;
+      }
+      flight.dispose();
+    }
+    ring.dispose();
+  }
+});
+
 test('giant-planet pursuit frames cloud bands and Saturn rings against their recorded poles', () => {
   for (const index of [6, 8, 9, 10, 11]) {
     const flight = new MissionFlight(milestones[index], bundles[index]);
@@ -4740,6 +4882,33 @@ test('giant-planet pursuit frames cloud bands and Saturn rings against their rec
         'the Saturn camera shows the illuminated face of its rings',
       );
     }
+    flight.dispose();
+  }
+});
+
+test('Saturn insertion sweeps into shadow and rejoins the same moving pursuit', () => {
+  const index = bundles.findIndex((data) => data.id === 'cassini');
+  const record = bundles[index];
+  const at = record.events[0].progress;
+  for (const mobile of [false, true]) {
+    const flight = new MissionFlight(milestones[index], record);
+    const duration = milestones[index].journey.seconds;
+    const start = flight.update(at * duration, false, false, mobile);
+    const center = flight.bodyPositions.get('saturn').clone();
+    const light = flight.bodyPositions.get('sun').clone().sub(center);
+    const hold = MissionPlayback.revealSeconds;
+    const a = flight.update(hold * 0.3, false, false, mobile);
+    const b = flight.update(hold * 0.36, false, false, mobile);
+    assert.equal(a.et, b.et);
+    assert.equal(b.et, start.et);
+    const from = a.position.clone().sub(center);
+    const to = b.position.clone().sub(center);
+    assert.ok(to.angleTo(light) > from.angleTo(light) + 0.2);
+    assert.ok(to.length() < from.length());
+    const end = flight.update(hold * 0.34, false, false, mobile);
+    assert.ok(end.position.distanceTo(start.position) < 1e-8);
+    assert.ok(end.look.distanceTo(start.look) < 1e-8);
+    assert.ok(flight.update(0.1, false, false, mobile).et > start.et);
     flight.dispose();
   }
 });

@@ -20,6 +20,142 @@ const {
 } = require('../app/scene-texture.ts');
 const { createImageBitmapDecoder } = require('../app/image-bitmap-decoder.ts');
 const settle = () => new Promise(setImmediate);
+const { WorldTextures } = require('../app/world-textures.ts');
+
+test('a missing world map releases its slot and every waiting flight', async (t) => {
+  const warning = t.mock.method(console, 'warn', () => {});
+  const started = [];
+  const loader = new WorldTextures(
+    ['pluto', 'mars', 'moon'].map((id) => ({ id, texture: id + '.jpg' })),
+    async (id) => {
+      started.push(id);
+      if (id === 'moon') throw new Error('Missing image');
+    },
+  );
+  await Promise.all([
+    loader.prepare('moon'),
+    loader.prepare('moon'),
+    loader.prepare('mars'),
+  ]);
+  await loader.prepare('moon');
+  assert.deepEqual(started, ['moon', 'pluto', 'mars']);
+  assert.equal(warning.mock.callCount(), 1);
+  assert.equal(warning.mock.calls[0].arguments[1], '/textures/solar/moon.jpg');
+  loader.dispose();
+});
+
+test('the atlas uses the credited map files and their documented longitude directions', () => {
+  const { createHash } = require('node:crypto');
+  const { bodyById } = require('../app/solar-data.ts');
+  const maps = require('../public/textures/solar/atlas-maps.json');
+  assert.equal(new Set(maps.map((map) => map.body)).size, 6);
+  for (const map of maps) {
+    const body = bodyById[map.body];
+    assert.equal(body.texture, map.file);
+    assert.ok(body.mapNote);
+    assert.equal(map.projection['Map Projection Name'], 'Simple Cylindrical');
+    assert.equal(
+      map.projection['Longitude Direction'],
+      body.textureWest ? 'Positive West' : 'Positive East',
+    );
+    const image = fs.readFileSync('public/textures/solar/' + map.file);
+    assert.equal(createHash('sha256').update(image).digest('hex'), map.sha256);
+  }
+});
+
+test('every plain ellipsoid has a credited portrait and the archive images resolve locally', () => {
+  const { bodies } = require('../app/solar-data.ts');
+  const { atlasArchive } = require('../app/atlas-archive.ts');
+  const { archiveFor } = require('../app/mission-archive.ts');
+  const { missionRecords } = require('../app/ephemeris.ts');
+  // Titan has a rendered atmosphere. Its descent photo belongs to Huygens.
+  const unmapped = bodies.filter(
+    (body) => body.parent && !body.texture && body.id !== 'titan',
+  );
+  assert.ok(archiveFor('huygens').image);
+  assert.deepEqual(
+    new Set(Object.keys(atlasArchive)),
+    new Set(unmapped.map((body) => body.id)),
+  );
+  for (const moon of unmapped) {
+    assert.match(moon.mapNote, /untextured/i);
+    assert.ok(atlasArchive[moon.id].image);
+  }
+  const records = [
+    ...Object.values(atlasArchive),
+    ...missionRecords.map(({ id }) => archiveFor(id)).filter(Boolean),
+  ];
+  const photos = new Set();
+  for (const record of records) {
+    for (const field of ['title', 'caption', 'date', 'credit'])
+      assert.ok(record[field].trim());
+    assert.equal(new URL(record.source).protocol, 'https:');
+    if (!record.image) continue;
+    const { src, alt } = record.image;
+    assert.ok(alt.trim());
+    assert.match(src, /^\/archive\/[a-z0-9-]+\.webp$/);
+    const image = fs.readFileSync('public' + src);
+    assert.equal(image.toString('ascii', 8, 12), 'WEBP');
+    photos.add(src);
+  }
+  assert.deepEqual(
+    photos,
+    new Set(fs.readdirSync('public/archive').map((file) => '/archive/' + file)),
+  );
+});
+
+test('opening maps stay separate while the newest destination takes the next available slot', async () => {
+  const starts = [],
+    pending = new Map();
+  const worlds = ['earth', 'sun', 'moon', 'mars', 'pluto', 'charon'].map(
+    (id) => ({ id, texture: id }),
+  );
+  const loader = new WorldTextures(
+    worlds,
+    (id) =>
+      new Promise((resolve) => {
+        starts.push(id);
+        pending.set(id, resolve);
+      }),
+  );
+  assert.deepEqual(starts, []);
+  const opening = loader.prepare('moon', 'sun');
+  assert.deepEqual(starts, ['moon', 'sun']);
+  const previous = loader.prepare('mars');
+  const latest = loader.prepare('charon', 'pluto');
+  const duplicate = loader.prepare('charon', 'pluto');
+  pending.get('moon')();
+  await settle();
+  assert.deepEqual(starts, ['moon', 'sun', 'charon']);
+  pending.get('sun')();
+  await opening;
+  assert.equal(starts.at(-1), 'pluto');
+  pending.get('charon')();
+  pending.get('pluto')();
+  await Promise.all([latest, duplicate]);
+  assert.deepEqual(starts, ['moon', 'sun', 'charon', 'pluto', 'mars']);
+  pending.get('mars')();
+  await previous;
+  await loader.prepare('mars');
+  assert.equal(starts.length, 5);
+  loader.dispose();
+});
+
+test('disposal releases queued requests and keeps late completions from starting more work', async () => {
+  const pending = [];
+  const loader = new WorldTextures(
+    ['sun', 'moon', 'mars', 'pluto'].map((id) => ({ id, texture: id })),
+    () => new Promise((resolve) => pending.push(resolve)),
+  );
+  const opening = loader.prepare('overview');
+  const queued = loader.prepare('pluto');
+  loader.dispose();
+  await Promise.all([opening, queued]);
+  pending.forEach((resolve) => resolve());
+  await settle();
+  await loader.prepare('mars');
+  assert.equal(pending.length, 2);
+});
 
 function uploads(t, width = 2053, height = 1001) {
   const previous = {

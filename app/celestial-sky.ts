@@ -257,6 +257,7 @@ export function createCelestialSky(renderer: THREE.WebGLRenderer) {
       camera: THREE.PerspectiveCamera,
       width: number,
       exposure = 1,
+      allowDetail = true,
     ) {
       material.uniforms.exposure.value = exposure;
       if (material.uniforms.map.value)
@@ -268,6 +269,7 @@ export function createCelestialSky(renderer: THREE.WebGLRenderer) {
           ? 1
           : Math.min(1, starMaterial.uniforms.presence.value + delta / 1.5);
       starMaterial.uniforms.pixelRatio.value = renderer.getPixelRatio();
+      if (!allowDetail) return;
       selectionAge += delta;
       if (selectionAge >= 0.12) {
         const visible = visibleSkyTiles(tiles, camera);
