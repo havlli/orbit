@@ -2410,15 +2410,23 @@ h1 > span {
   font-size: 9px;
   letter-spacing: 0;
 }
-@media (max-width: 700px) {
+.belt-key {
+  display: none;
+}
+@media (max-width: 760px), (max-height: 520px) {
   .belt-region-note {
-    top: 137px;
-    right: 20px;
-    font-size: 8px;
-    max-width: 230px;
+    display: none;
   }
-  .belt-region-note span {
-    font-size: 8px;
+  .belt-key {
+    display: block;
+    order: 1;
+    color: #d3c09d;
+    font:
+      10px/1.2 var(--font-geist-mono),
+      monospace;
+    letter-spacing: 0;
+    text-align: right;
+    text-shadow: 0 1px 4px #000;
   }
 }
 
@@ -2964,11 +2972,46 @@ h1 > span {
     font-size: 44px;
   }
 }
-@media (max-width: 760px) and (max-height: 620px) and (orientation: portrait) {
+@media (max-width: 760px) and (orientation: portrait) {
   .transfer-caption {
-    top: 128px;
-    bottom: auto;
-    width: min(270px, 90vw);
+    top: auto;
+    bottom: clamp(212px, 30dvh, 256px);
+    width: min(340px, calc(90vw - 32px));
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto 1px 18px;
+    align-items: center;
+    gap: 7px 14px;
+  }
+  .transfer-caption .eyebrow,
+  .transfer-caption .transfer-context-key,
+  .transfer-caption .transfer-progress,
+  .transfer-caption:has(.transfer-date) .transfer-progress {
+    grid-column: 1 / -1;
+    width: 100%;
+    margin: 0;
+    font-size: 11px;
+  }
+  .transfer-caption .transfer-year,
+  .transfer-caption .transfer-date,
+  .transfer-caption .transfer-destination {
+    margin: 0;
+  }
+  .transfer-caption .transfer-year {
+    font-size: 36px;
+  }
+  .transfer-caption .transfer-date {
+    font-size: 19px;
+  }
+  .transfer-caption .transfer-year + p,
+  .transfer-destination > span {
+    display: none;
+  }
+  .transfer-caption .transfer-destination {
+    grid-area: 2 / 2;
+  }
+  .transfer-destination > strong {
+    font-size: 15px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

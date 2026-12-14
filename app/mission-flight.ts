@@ -214,11 +214,24 @@ export class MissionFlight {
       this.data.events.find((event) => event.body === body)?.et ??
       this.data.start;
     const center = vector(sampleState(this.data.tracks[body]!, epoch));
+    const craft = this.data.tracks.craft;
+    if (this.data.id === 'belt' && craft) {
+      // Look back across the belt from beyond Pioneer. Keep the sightline
+      // fixed as the probe travels so the region moves behind the dish.
+      const direction = vector(sampleState(craft, epoch))
+        .sub(center)
+        .setY(0)
+        .normalize()
+        .applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.56)
+        .setY(0.38)
+        .normalize();
+      this.cameraDirections.set(body, direction);
+      return direction.clone();
+    }
     const light = vector(sampleState(this.data.tracks.sun!, epoch))
       .sub(center)
       .normalize();
     if (light.lengthSq() < 0.1) light.set(0.7, 0.2, 0.6).normalize();
-    const craft = this.data.tracks.craft;
     const normal = new THREE.Vector3(0, 1, 0);
     if (craft) {
       const state = sampleState(craft, epoch);
@@ -346,8 +359,9 @@ export class MissionFlight {
     const tangent = velocity.clone().normalize();
     // An observer off the trajectory plane sees the incoming and outgoing bend.
     // Keep both the true-size world and enlarged spacecraft within the frame.
+    const beltPortrait = mobile && this.data.id === 'belt';
     const look = craftState
-      ? cameraCenter.clone().multiplyScalar(0.46)
+      ? cameraCenter.clone().multiplyScalar(beltPortrait ? 0.79 : 0.46)
       : cameraCenter.clone();
     const globe = cameraRadius * framing;
     const separation = cameraCenter.length() * 2.7;
@@ -356,7 +370,7 @@ export class MissionFlight {
     const band = Math.max(1e-12, globe * 0.26);
     const blend = Math.max(0, band - Math.abs(globe - separation));
     const extent = Math.max(globe, separation) + (blend * blend) / (4 * band);
-    const distance = extent * (mobile ? 1.65 : 1);
+    const distance = extent * (beltPortrait ? 1.95 : mobile ? 1.65 : 1);
     const position = look.clone().addScaledVector(cameraSide, distance);
     if (position.distanceTo(center) < radius * 1.2)
       position.copy(center).addScaledVector(cameraSide, radius * 1.3);

@@ -21,6 +21,7 @@ export class SkyExposure {
     camera: THREE.PerspectiveCamera,
     bodies: readonly SkyLightBody[],
     sun: THREE.Vector3,
+    atlasBlend = 1,
   ) {
     const halfView = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     let light = 0;
@@ -59,12 +60,14 @@ export class SkyExposure {
         1,
         (Math.PI * horizontalRadius * verticalRadius) / 4,
       );
+      // Meter the Sun in both views. Passing a succession of bright limbs
+      // during a flight should not dim and restore the whole star field.
       light +=
         coverage *
         horizontal *
         vertical *
         illuminated *
-        (body.emissive ? 24 : 1);
+        (body.emissive ? 24 : atlasBlend);
     }
     return THREE.MathUtils.clamp(Math.exp(-light * 5), 0.42, 1);
   }

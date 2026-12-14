@@ -1,7 +1,6 @@
 'use client';
 
 import { createBodyMarkers } from './body-markers';
-import { contextBodies } from './orbital-context';
 import { createSceneRendering, scenePixelRatio } from './scene-rendering';
 import { createCelestialSky } from './celestial-sky';
 import { SkyExposure, type SkyLightBody } from './sky-exposure';
@@ -45,8 +44,7 @@ import {
   surfaceProfile,
 } from './planet-shading';
 import { createBeltRegion } from './belt-region';
-import { softenNearbyBeltRocks } from './belt-material';
-import { createBeltRockGeometry, beltRockAppearance } from './belt-rocks';
+import { createBeltRockGeometry } from './belt-rocks';
 import { StoryProjector, type StoryBinding } from './scene-story-motion';
 import { memo, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -494,15 +492,7 @@ function SolarScene(props: Props) {
       return line;
     }
     const rockGeometry = createBeltRockGeometry();
-    const rockMaterial = new THREE.MeshStandardMaterial({
-      color: 0x97938b,
-      emissive: 0x18191a,
-      emissiveIntensity: 0.3,
-      roughness: 1,
-      metalness: 0,
-      vertexColors: true,
-    });
-    resources.push(rockGeometry, rockMaterial);
+    resources.push(rockGeometry);
     const pointLight = new THREE.PointLight(0xffdfb2, 1.6, 0, 0);
     scene.add(pointLight);
     const spacecraftLighting = new SpacecraftLighting(scene);
@@ -519,76 +509,19 @@ function SolarScene(props: Props) {
       },
     );
     resources.push(spacecraftLighting);
-    function makeBelt(count: number, min: number, max: number, size: number) {
-      const mesh = new THREE.InstancedMesh(
-        rockGeometry,
-        rockMaterial.clone(),
-        count,
-      );
-      mesh.material.transparent = true;
-      mesh.material.depthWrite = false;
-      softenNearbyBeltRocks(mesh.material);
-      resources.push(mesh.material);
-      const dummy = new THREE.Object3D();
-      const glints = new Float32Array(count * 3);
-      const colors = new Float32Array(count * 3);
-      for (let i = 0; i < count; i++) {
-        const a = seeded() * Math.PI * 2,
-          r = min + (max - min) * (seeded() + seeded()) * 0.5;
-        dummy.position.set(
-          Math.cos(a) * r,
-          (seeded() - 0.5) * 1.4,
-          Math.sin(a) * r,
-        );
-        dummy.rotation.set(seeded() * 6, seeded() * 6, seeded() * 6);
-        const s = size * (0.18 + seeded() * 0.82);
-        const appearance = beltRockAppearance(i, count);
-        const [x, y, z] = appearance.proportions;
-        dummy.scale.set(s * x, s * y, s * z);
-        dummy.updateMatrix();
-        mesh.setMatrixAt(i, dummy.matrix);
-        mesh.setColorAt(i, appearance.tint);
-        dummy.position.toArray(glints, i * 3);
-        new THREE.Color(0xcbb58f)
-          .multiplyScalar(0.35 + seeded() * 0.65)
-          .toArray(colors, i * 3);
-      }
-      const dustGeometry = new THREE.BufferGeometry();
-      dustGeometry.setAttribute(
-        'position',
-        new THREE.BufferAttribute(glints, 3),
-      );
-      dustGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-      const dustMaterial = new THREE.ShaderMaterial({
-        uniforms: {
-          pointSize: { value: 2.2 * renderer.getPixelRatio() },
-          presence: { value: 1 },
-        },
-        vertexShader:
-          'attribute vec3 color;varying vec3 tint;uniform float pointSize;void main(){tint=color;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=pointSize;}',
-        fragmentShader:
-          'varying vec3 tint;uniform float presence;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(tint,(1.-smoothstep(.1,1.,r))*.65*presence);}',
-        transparent: true,
-        depthWrite: false,
-      });
-      mesh.add(new THREE.Points(dustGeometry, dustMaterial));
-      resources.push(dustGeometry, dustMaterial);
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      scene.add(mesh);
-      resources.push(mesh);
-      return mesh;
-    }
-    const belt = makeBelt(3600, 47, 56, 0.13);
-    const kuiper = makeBelt(2100, 171, 216, 0.32);
-    const beltRegion = createBeltRegion();
+    const regions = [
+      createBeltRegion('belt', rockGeometry, seeded),
+      createBeltRegion('kuiper', rockGeometry, seeded),
+    ];
     const pathVisibility = new PathVisibility();
     let pathPresence = 1;
-    scene.add(beltRegion.group);
-    resources.push(beltRegion);
-    const moonMarkers = createBodyMarkers(renderer.getPixelRatio());
-    scene.add(moonMarkers.points);
-    resources.push(moonMarkers);
+    for (const region of regions) {
+      scene.add(region.group);
+      resources.push(region);
+    }
+    const bodyMarkers = createBodyMarkers(renderer.getPixelRatio());
+    scene.add(bodyMarkers.points);
+    resources.push(bodyMarkers);
     function buildBodies() {
       const spheres = new SharedBodySpheres();
       const nightMap = textureCache.get('/textures/solar/earth-night-2k.jpg');
@@ -1023,70 +956,6 @@ function SolarScene(props: Props) {
       sunPosition.copy(bodyPositions.get('sun')!);
       pointLight.position.copy(sunPosition);
     }
-    const markerIds = contextBodies;
-    const markerGeometry = new THREE.BufferGeometry();
-    const markerPositions = new Float32Array(markerIds.length * 3);
-    markerGeometry.setAttribute(
-      'position',
-      new THREE.BufferAttribute(markerPositions, 3),
-    );
-    markerGeometry.setAttribute(
-      'color',
-      new THREE.Float32BufferAttribute(
-        markerIds.flatMap((id) =>
-          new THREE.Color(bodyById[id].color).toArray(),
-        ),
-        3,
-      ),
-    );
-    markerGeometry.setAttribute(
-      'pointScale',
-      new THREE.Float32BufferAttribute(
-        markerIds.map((id) => (id === 'sun' ? 3 : 1)),
-        1,
-      ),
-    );
-    const markerMaterial = new THREE.ShaderMaterial({
-      uniforms: {
-        opacity: { value: 0 },
-        pointSize: { value: 7 * renderer.getPixelRatio() },
-      },
-      vertexShader:
-        'attribute vec3 color;attribute float pointScale;varying vec3 tint;uniform float pointSize;void main(){tint=color;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=pointSize*pointScale;}',
-      fragmentShader: `varying vec3 tint;
-        uniform float opacity;
-        void main() {
-          float radius = length(gl_PointCoord - .5) * 2.;
-          float edge = max(fwidth(radius), .08);
-          float coverage = 1. - smoothstep(.68 - edge, .68 + edge, radius);
-          gl_FragColor = vec4(tint * 1.25, coverage * opacity);
-        }`,
-      transparent: true,
-      depthWrite: false,
-    });
-    const markers = new THREE.Points(markerGeometry, markerMaterial);
-    markers.frustumCulled = false;
-    markers.visible = false;
-    scene.add(markers);
-    resources.push(markerGeometry, markerMaterial);
-
-    function showTransitionContext(
-      frame: ReturnType<ExpeditionFlight['update']>,
-    ) {
-      markers.visible = frame.overview > 0;
-      markerMaterial.uniforms.opacity.value = frame.overview;
-      markerMaterial.uniforms.pointSize.value = 7 * renderer.getPixelRatio();
-      if (!markers.visible) return;
-      markerIds.forEach((id, i) => {
-        const position = frame.bodies.get(id);
-        if (!position) return;
-        markerPositions[i * 3] = position.x - frame.look.x;
-        markerPositions[i * 3 + 1] = position.y - frame.look.y;
-        markerPositions[i * 3 + 2] = position.z - frame.look.z;
-      });
-      markerGeometry.attributes.position.needsUpdate = true;
-    }
-
     function placeMission(
       record: MissionFlight | null,
       opacity: number,
@@ -1293,7 +1162,6 @@ function SolarScene(props: Props) {
       if (disposed || failed || ticket !== loadSerial) return;
       const outgoingView = historicalView;
       expedition = null;
-      markers.visible = false;
       departingMission?.dispose();
       departingMission = null;
       if (outgoingView) departingMission = mission;
@@ -1651,7 +1519,6 @@ function SolarScene(props: Props) {
             : 0,
           frame.look,
         );
-        showTransitionContext(frame);
         telemetry = {
           phase: 'travel',
           progress: incoming?.progress ?? 0,
@@ -1675,7 +1542,6 @@ function SolarScene(props: Props) {
           expedition = null;
           departingMission?.dispose();
           departingMission = null;
-          markers.visible = false;
           if (expeditionToAtlas) {
             restoreAtlas();
             camera.position.copy(frame.position);
@@ -1703,7 +1569,6 @@ function SolarScene(props: Props) {
       } else if (mission && !missionLoading && !telemetry.ephemerisError) {
         camera.fov = mobile ? 49 : 42;
         cameraBank = 0;
-        markers.visible = false;
         if (manualMission) {
           if (p.flightPaused) manualPauseSeen = true;
           else if (manualPauseSeen)
@@ -2028,12 +1893,14 @@ function SolarScene(props: Props) {
           : undefined,
         p.transferReading.current ?? undefined,
       );
-      moonMarkers.update(
+      const atlasBlend = historicalView?.atlasBlend ?? (historical ? 0 : 1);
+      bodyMarkers.update(
         bodyGroups,
         camera,
         height,
-        historical && !expedition && !missionLoading,
+        historical,
         renderer.getPixelRatio(),
+        atlasBlend,
       );
       for (const mesh of spins)
         if (!historical && p.motion && !reduced.matches)
@@ -2046,7 +1913,7 @@ function SolarScene(props: Props) {
         camera,
         width,
         skyExposure.update(
-          skyExposure.target(camera, skyLightBodies, sunPosition),
+          skyExposure.target(camera, skyLightBodies, sunPosition, atlasBlend),
           dt,
           reduced.matches,
         ),
@@ -2072,7 +1939,6 @@ function SolarScene(props: Props) {
           .set(0, 1, 0)
           .applyQuaternion(group.getObjectByName('body-axis')!.quaternion);
       }
-      const atlasBlend = historicalView?.atlasBlend ?? (historical ? 0 : 1);
       const atlasIllustration =
         historicalView?.atlasParticles ?? (historical ? 0 : 1);
       orbitGroup.position.copy(sunPosition);
@@ -2086,21 +1952,14 @@ function SolarScene(props: Props) {
         atlasCometTail.tail.material.opacity = 0.7 * atlasIllustration;
         atlasCometTail.time.value = elapsed;
       }
-      // The band remains across every destination and follows the layout.
-      // Only the undated individual rocks leave before historical time moves.
-      beltRegion.update(sunPosition, atlasBlend, pathPresence);
-      for (const field of [belt, kuiper]) {
-        field.position.copy(sunPosition);
-        field.visible = atlasIllustration > 0.001;
-        field.material.opacity = atlasIllustration;
-        const particles = field.children[0] as THREE.Points<
-          THREE.BufferGeometry,
-          THREE.ShaderMaterial
-        >;
-        particles.material.uniforms.presence.value = atlasIllustration;
-      }
-      belt.rotation.y = elapsed * 0.0004;
-      kuiper.rotation.y = elapsed * 0.00015;
+      for (const region of regions)
+        region.update(
+          sunPosition,
+          atlasBlend,
+          pathPresence,
+          atlasIllustration,
+          elapsed,
+        );
       const occupied: Array<{ x: number; y: number }> = [];
       for (const b of bodies) {
         const button = labelRefs.current[b.id];
@@ -2188,14 +2047,15 @@ function SolarScene(props: Props) {
       canvas.removeEventListener('pointercancel', cancel);
       canvas.removeEventListener('wheel', wheel);
       canvas.removeEventListener('keydown', key);
-      mission?.dispose();
-      departingMission?.dispose();
-      resources.forEach((r) => r.dispose());
-      textures.forEach((t) => t.dispose());
-      composer.dispose();
-      renderer.dispose();
       canvas.remove();
       controller.current = null;
+      void composer.dispose().then(() => {
+        mission?.dispose();
+        departingMission?.dispose();
+        resources.forEach((r) => r.dispose());
+        textures.forEach((t) => t.dispose());
+        renderer.dispose();
+      });
     };
   }, [props.controller]);
 

@@ -1709,14 +1709,25 @@ test('interrupted mode flights retain belt opacity, including pause and reduced 
   }
 });
 
-test('belt extent remains present across atlas, dated layouts and floating origins', () => {
+function beltFixture(kind) {
   const { createBeltRegion } = require('../app/belt-region.ts');
-  const region = createBeltRegion();
+  const { createBeltRockGeometry } = require('../app/belt-rocks.ts');
+  const shared = createBeltRockGeometry();
+  let seed = 73;
+  const region = createBeltRegion(kind, shared, () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  });
+  return { region, shared };
+}
+
+test('belt extent remains present across atlas, dated layouts and floating origins', () => {
+  const { region, shared } = beltFixture('belt');
   const [band, inner, outer] = region.group.children;
   const sun = new THREE.Vector3(8000, -5000, 12000);
   const au = 149_597_870.7 / KM_PER_UNIT;
   for (const blend of [1, 0.8, 0.5, 0.2, 0]) {
-    region.update(sun, blend, 1);
+    region.update(sun, blend, 1, blend === 1 ? 1 : 0, 3);
     assert.equal(
       region.group.visible,
       true,
@@ -1740,7 +1751,7 @@ test('belt extent remains present across atlas, dated layouts and floating origi
     );
     assert.equal(band.material.depthWrite, false);
   }
-  region.update(sun, 0, 0);
+  region.update(sun, 0, 0, 0, 3);
   assert.equal(
     region.group.visible,
     true,
@@ -1750,6 +1761,65 @@ test('belt extent remains present across atlas, dated layouts and floating origi
   assert.equal(inner.visible, false);
   assert.equal(outer.visible, false);
   region.dispose();
+  shared.dispose();
+});
+
+test('both belt guides preserve their depth samples when the atlas meshes leave', () => {
+  const au = 149_597_870.7 / KM_PER_UNIT;
+  for (const [kind, inner, outer] of [
+    ['belt', 2.2, 3.2],
+    ['kuiper', 30, 50],
+  ]) {
+    const { region, shared } = beltFixture(kind);
+    const cloud = region.group.children.find((child) => child.isPoints);
+    const rocks = region.group.children.find((child) => child.isInstancedMesh);
+    const { position, size } = cloud.geometry.attributes;
+    const matrix = new THREE.Matrix4();
+    const center = new THREE.Vector3();
+    assert.equal(position.count, rocks.count);
+    assert.equal(cloud.material.depthTest, true);
+    assert.equal(cloud.frustumCulled, false);
+    const levels = new Set();
+    for (let i = 0; i < rocks.count; i++) {
+      rocks.getMatrixAt(i, matrix);
+      center.setFromMatrixPosition(matrix);
+      assert.deepEqual(center.toArray(), [
+        position.getX(i),
+        position.getY(i),
+        position.getZ(i),
+      ]);
+      levels.add(position.getY(i));
+      assert.ok(size.getX(i) > 0 && size.getX(i) <= 1);
+    }
+    assert.ok(levels.size > 1000);
+    const sun = new THREE.Vector3(10, -70, 800);
+    region.update(sun, 1, 0, 1, 12);
+    const rotation = region.group.rotation.y;
+    assert.equal(rocks.visible, true);
+    for (const blend of [0.8, 0.3, 0, 0]) {
+      region.update(sun, blend, 0, 0, 12);
+      assert.equal(rocks.visible, false);
+      assert.equal(cloud.visible, true);
+      assert.equal(cloud.material.uniforms.atlasBlend.value, blend);
+      assert.equal(region.group.rotation.y, rotation);
+    }
+    assert.equal(cloud.material.uniforms.innerRadius.value, inner * au);
+    assert.equal(cloud.material.uniforms.outerRadius.value, outer * au);
+    let disposed = 0;
+    for (const object of [
+      cloud.geometry,
+      cloud.material,
+      rocks,
+      rocks.material,
+    ])
+      object.addEventListener('dispose', () => disposed++);
+    let releasedShared = false;
+    shared.addEventListener('dispose', () => (releasedShared = true));
+    region.dispose();
+    assert.equal(disposed, 4);
+    assert.equal(releasedShared, false);
+    shared.dispose();
+  }
 });
 
 test('orbit paths finish fading before travel and return softly after arrival at any refresh rate', () => {
@@ -4732,8 +4802,55 @@ test('atlas body features and selected moon systems keep their actual silhouette
   }
 });
 
+test('Pioneer looks back over the belt during pursuit and keeps it behind the probe during the hold', () => {
+  const radius = (3.2 * 149_597_870.7) / KM_PER_UNIT;
+  for (const [width, height] of [
+    [1920, 889],
+    [390, 844],
+    [320, 568],
+  ]) {
+    const flight = new MissionFlight(milestones[5], bundles[5]);
+    const mobile = width <= 760;
+    for (let second = 0; second <= 38; second++) {
+      const frame = flight.update(second ? 1 : 0, false, false, mobile);
+      const camera = missionProjection(frame, width, height);
+      const craft = new THREE.Vector3().project(camera);
+      assert.ok(Math.abs(craft.x) < 0.88 && Math.abs(craft.y) < 0.8);
+      const sun = flight.bodyPositions.get('sun');
+      let visible = 0;
+      for (let i = 0; i < 128; i++) {
+        const angle = (2 * Math.PI * i) / 128;
+        const onScreen = new THREE.Vector3(
+          Math.cos(angle) * radius,
+          0,
+          Math.sin(angle) * radius,
+        )
+          .add(sun)
+          .project(camera);
+        if (
+          Math.abs(onScreen.x) < 1 &&
+          Math.abs(onScreen.y) < 1 &&
+          onScreen.z <= 1
+        )
+          visible++;
+      }
+      assert.ok(
+        visible > 0,
+        `lost the entire belt at ${second}s on ${width}px`,
+      );
+      if (!frame.discovery)
+        assert.equal(
+          visible,
+          128,
+          `cropped the belt at ${second}s on ${width}px`,
+        );
+    }
+    flight.dispose();
+  }
+});
+
 test('single-encounter pursuit keeps its viewing direction through the gravity-assist bend', () => {
-  for (const index of [2, 6, 7, 8, 9, 10, 11, 14]) {
+  for (const index of [2, 5, 6, 7, 8, 9, 10, 11, 14]) {
     const flight = new MissionFlight(milestones[index], bundles[index]);
     let previous;
     for (let tick = 0; tick <= 200; tick++) {
@@ -5124,6 +5241,41 @@ test('natural-body markers clear unavailable worlds and yield to resolved physic
   assert.equal(presence.getX(index), 0);
   marker.update(groups, camera, 800, false);
   assert.equal(marker.points.visible, false);
+  marker.dispose();
+});
+
+test('distant planets and the Sun retain highlights through travel and yield to their disks', () => {
+  const { createBodyMarkers } = require('../app/body-markers.ts');
+  const { contextBodies } = require('../app/orbital-context.ts');
+  const { bodyById } = require('../app/solar-data.ts');
+  const marker = createBodyMarkers(1);
+  const { presence, position, size } = marker.points.geometry.attributes;
+  const camera = new THREE.PerspectiveCamera(42, 1.8, 0.001, 30000);
+  const groups = new Map(contextBodies.map((id) => [id, new THREE.Group()]));
+  const first = presence.count - contextBodies.length;
+  for (const distance of [1200, 2000, 5000, 800]) {
+    for (const [id, body] of groups) {
+      body.position.set(1, 2, -distance);
+      body.scale.setScalar(
+        bundles[5].radiiKm[id] / KM_PER_UNIT / bodyById[id].radius,
+      );
+    }
+    marker.update(groups, camera, 900, true);
+    for (let i = first; i < presence.count; i++) {
+      assert.equal(presence.getX(i), 1);
+      assert.equal(position.getZ(i), -distance);
+    }
+  }
+  assert.ok(size.getX(first) > size.getX(first + 1));
+  const sun = groups.get('sun');
+  sun.position.z = -10;
+  groups.get('earth').visible = false;
+  marker.update(groups, camera, 900, true);
+  assert.equal(presence.getX(first), 0);
+  assert.equal(presence.getX(first + contextBodies.indexOf('earth')), 0);
+  assert.equal(presence.getX(first + 1), 1);
+  marker.update(groups, camera, 900, true, 1, 1);
+  assert.equal(presence.getX(first + 1), 0);
   marker.dispose();
 });
 
@@ -6458,6 +6610,16 @@ test('sky exposure follows visible illuminated coverage in any rebased scale', (
   const sun = new THREE.Vector3(0, 0, 20);
   const lit = meter.target(camera, [body], sun);
   assert.ok(lit > 0.42 && lit < 0.9);
+  assert.equal(
+    meter.target(camera, [body], sun, 0),
+    1,
+    'a flyby leaves the journey sky steady',
+  );
+  assert.ok(meter.target(camera, [body], sun, 0.5) > lit);
+  assert.ok(
+    meter.target(camera, [{ ...body, emissive: true }], sun, 0) < lit,
+    'a close solar approach still attenuates the background',
+  );
   assert.equal(meter.target(camera, [], sun), 1);
   object.visible = false;
   assert.equal(meter.target(camera, [body], sun), 1);
@@ -7311,10 +7473,48 @@ test('scene and spacecraft preparation compile the same linear HDR program used 
   assert.equal(renderer.toneMapping, THREE.ACESFilmicToneMapping);
   assert.equal(renderer.outputColorSpace, THREE.SRGBColorSpace);
   assert.equal(renderer.shadowMap.type, THREE.PCFShadowMap);
-  rendering.dispose();
+  await rendering.dispose();
   previous.dispose();
   programs.dispose();
   disposeSpacecraft(craft);
+});
+
+test('scene teardown waits for both opening and arrival programs, including a failed compile', async () => {
+  const { createSceneRendering } = require('../app/scene-rendering.ts');
+  const scene = new THREE.Scene();
+  const pending = [];
+  let releases = 0;
+  const renderer = {
+    capabilities: { maxSamples: 4 },
+    getRenderTarget: () => null,
+    getActiveCubeFace: () => 0,
+    getActiveMipmapLevel: () => 0,
+    setRenderTarget(target) {
+      if (target && !pending.length)
+        target.addEventListener('dispose', () => releases++);
+    },
+    compileAsync() {
+      return new Promise((resolve, reject) =>
+        pending.push({ resolve, reject }),
+      );
+    },
+  };
+  const rendering = createSceneRendering(
+    renderer,
+    scene,
+    new THREE.PerspectiveCamera(),
+  );
+  const opening = rendering.compile(scene);
+  const arrival = rendering.compile(new THREE.Group());
+  const cleanup = rendering.dispose();
+  assert.equal(releases, 0);
+  pending[0].resolve(scene);
+  await opening;
+  assert.equal(releases, 0);
+  pending[1].reject(new Error('program unavailable'));
+  await assert.rejects(arrival, /program unavailable/);
+  await cleanup;
+  assert.equal(releases, 1);
 });
 
 test('HDR preparation restores the active target before waiting, throwing or rejecting', async () => {
@@ -7375,7 +7575,7 @@ test('HDR preparation restores the active target before waiting, throwing or rej
     assert.equal(face, 4);
     assert.equal(level, 2);
   }
-  rendering.dispose();
+  await rendering.dispose();
   previous.dispose();
   next.dispose();
 });
